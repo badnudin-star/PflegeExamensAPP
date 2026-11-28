@@ -48,6 +48,15 @@ class SyncTests(unittest.TestCase):
             with self.subTest(retired=retired), self.assertRaises(ValueError):
                 validate_base(dict(base, retiredCardIds=retired))
 
+    def test_retired_case_ids_are_validated(self):
+        case = {'id':'case-a', 'published':'2026-01-01', 'text':'T', 'sources':['S'],
+                'diseases':['D'], 'questions':[{'question':'Q', 'answer':'A', 'sources':['S']}]}
+        base = dict(BUNDLED, cases=[case])
+        validate_base(dict(base, retiredCaseIds=['case-old']))
+        for retired in (['case-a'], ['case-old', 'case-old'], [''], 'case-old'):
+            with self.subTest(retired=retired), self.assertRaises(ValueError):
+                validate_base(dict(base, retiredCaseIds=retired))
+
     def test_origin_requires_safe_https(self):
         for value in ('http://a', 'https://user:pass@a', 'https://a/path', 'https://a?x=1'):
             with self.assertRaises(ValueError): origin(value)
@@ -131,6 +140,9 @@ class SyncTests(unittest.TestCase):
         practice = workflow.split('Drive prüfen und Katalog veröffentlichen', 1)[1]
         self.assertNotIn('PRACTICE_CARD_FORMAT: revised', notes)
         self.assertIn('PRACTICE_CARD_FORMAT: revised', practice)
+        self.assertNotIn('PRACTICE_CASE_FORMAT: revised', notes)
+        self.assertIn('PRACTICE_CASE_FORMAT: revised', practice)
+        self.assertIn('PRACTICE_CASE_INVENTORY_SHA256: 0ae9bfd21de1e594132c5b2d3a0b5cda13642a7abdfd51101b64e0fa83f31078', practice)
 
     def test_practice_only_change_publishes_and_preserves_other_sections(self):
         first = Http(); self.run_sync(first)
