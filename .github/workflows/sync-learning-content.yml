@@ -61,6 +61,9 @@ jobs:
           PRACTICE_CARDS_FOLDER_ID: ${{ vars.PRACTICE_CARDS_FOLDER_ID }}
           PRACTICE_CASES_FOLDER_ID: ${{ vars.PRACTICE_CASES_FOLDER_ID }}
           PRACTICE_CARD_FORMAT: revised
+          PRACTICE_CASE_FORMAT: revised
+          # The first replacement must match the successfully audited 30 PDFs.
+          PRACTICE_CASE_INVENTORY_SHA256: 0ae9bfd21de1e594132c5b2d3a0b5cda13642a7abdfd51101b64e0fa83f31078
         run: |
           umask 077
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/learning-drive-credentials.json"

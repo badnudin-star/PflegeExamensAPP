@@ -140,6 +140,9 @@ class SyncTests(unittest.TestCase):
         practice = workflow.split('Drive prüfen und Katalog veröffentlichen', 1)[1]
         self.assertNotIn('PRACTICE_CARD_FORMAT: revised', notes)
         self.assertIn('PRACTICE_CARD_FORMAT: revised', practice)
+        self.assertNotIn('PRACTICE_CASE_FORMAT: revised', notes)
+        self.assertIn('PRACTICE_CASE_FORMAT: revised', practice)
+        self.assertIn('PRACTICE_CASE_INVENTORY_SHA256: 0ae9bfd21de1e594132c5b2d3a0b5cda13642a7abdfd51101b64e0fa83f31078', practice)
 
     def test_practice_only_change_publishes_and_preserves_other_sections(self):
         first = Http(); self.run_sync(first)
