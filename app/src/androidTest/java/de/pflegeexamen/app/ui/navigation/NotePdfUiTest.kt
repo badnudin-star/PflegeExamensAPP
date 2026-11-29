@@ -50,6 +50,12 @@ class NotePdfUiTest {
         }
         val enlargedWidth = page.fetchSemanticsNode().size.width
         assertTrue("Pinch must enlarge the actual PDF page", enlargedWidth > originalWidth * 1.2f)
+        val initialPosition = page.fetchSemanticsNode().positionInRoot
+        compose.onNodeWithTag("pdfViewport").performTouchInput { swipeLeft() }
+        assertTrue("Zoomed page must pan horizontally", page.fetchSemanticsNode().positionInRoot.x < initialPosition.x)
+        val beforeVertical = page.fetchSemanticsNode().positionInRoot
+        compose.onNodeWithTag("pdfViewport").performTouchInput { swipeUp() }
+        assertTrue("Zoomed page must pan vertically", page.fetchSemanticsNode().positionInRoot.y < beforeVertical.y)
         compose.onNodeWithTag("pdfZoom").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(1f) }
         assertTrue("Slider must resize the actual PDF page", page.fetchSemanticsNode().size.width < enlargedWidth)
     }
