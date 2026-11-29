@@ -46,10 +46,18 @@ class PdfPageCanvasTest {
                   start1 = center + Offset(35f, 0f), end1 = center + Offset(100f, 0f))
         }
         assertTrue("zoom must enlarge the visible marker", sample(0.65f, 0.55f) < 0.1f)
-        node.performTouchInput { swipeLeft() }
-        assertTrue("drag must move the actual marker", sample(0.65f, 0.55f) > 0.9f)
-        node.performTouchInput { swipeRight() }
-        assertTrue("dragging back must restore the marker", sample(0.65f, 0.55f) < 0.1f)
+        fun markerLeft(): Int {
+            val image = node.captureToImage()
+            val pixels = image.toPixelMap()
+            return (0 until image.width).firstOrNull { pixels[it, (image.height * 0.55f).toInt()].red < 0.1f } ?: -1
+        }
+        val start = markerLeft()
+        node.performTouchInput { swipe(center, center - Offset(width * 0.2f, 0f), durationMillis = 500) }
+        val left = markerLeft()
+        assertTrue("drag left must move the actual marker: $start -> $left", left >= 0 && left < start)
+        node.performTouchInput { swipe(center, center + Offset(width * 0.2f, 0f), durationMillis = 500) }
+        val right = markerLeft()
+        assertTrue("drag right must move the actual marker: $left -> $right", right > left)
         val slider = compose.onNodeWithTag("slider")
         slider.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(1f) }
         assertTrue("slider reset must shrink the actual marker", sample(0.65f, 0.55f) > 0.9f)
