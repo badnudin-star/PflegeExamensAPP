@@ -330,20 +330,9 @@ internal fun NoteScreen(title: String, depth: String, body: String, query: Strin
     openCards: () -> Unit, manageLearned: () -> Unit, back: () -> Unit, pdfSource: String? = null) {
     var showFullText by rememberSaveable(body) { mutableStateOf(false) }
     var showPdf by rememberSaveable(body, pdfSource) { mutableStateOf(false) }
-    var autoPdfConsidered by rememberSaveable(body, pdfSource, query) { mutableStateOf(false) }
     val context = LocalContext.current.applicationContext
     val pdfHeadings by produceState<List<PdfHeading>>(emptyList(), context, pdfSource, body) {
         value = withContext(Dispatchers.IO) { loadNoteHeadings(context, pdfSource, body) }
-    }
-    LaunchedEffect(body, pdfSource, query) {
-        if (!autoPdfConsidered) {
-            // A search opens the searchable text instead of hiding its match under a PDF.
-            val available = query.isBlank() && withContext(Dispatchers.IO) {
-                matchingNotePdfAvailable(context, pdfSource, body)
-            }
-            autoPdfConsidered = true
-            if (available) showPdf = true
-        }
     }
     if (showPdf && pdfSource != null) NotePdfDialog(pdfSource, body, pdfHeadings) { showPdf = false }
     val blocks = remember(body, showFullText, pdfHeadings) {

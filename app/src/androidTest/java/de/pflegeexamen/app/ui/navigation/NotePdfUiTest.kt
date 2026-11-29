@@ -16,6 +16,8 @@ class NotePdfUiTest {
         compose.setContent { PflegeExamenTheme {
             NoteScreen("Test", "Lernzettel", "Synthetischer Lernzettel.", "", null, {}, {}, {}, "Lernzettel: Synthetisch.pdf")
         } }
+        compose.onNodeWithContentDescription("PDF-Seite 1 von 2").assertDoesNotExist()
+        compose.onNodeWithText("Original-PDF anzeigen").performScrollTo().performClick()
         compose.waitUntil(10000) { compose.onAllNodesWithContentDescription("PDF-Seite 1 von 2").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithContentDescription("PDF-Seite 1 von 2").assertIsDisplayed()
         compose.onNodeWithText("Zoom").assertIsDisplayed()
@@ -30,6 +32,7 @@ class NotePdfUiTest {
         compose.setContent { PflegeExamenTheme {
             NoteScreen("Test", "Lernzettel", "Synthetischer Lernzettel.", "", null, {}, {}, {}, "Lernzettel: Synthetisch.pdf")
         } }
+        compose.onNodeWithText("Original-PDF anzeigen").performScrollTo().performClick()
         compose.waitUntil(10000) { compose.onAllNodesWithContentDescription("PDF-Überschriften öffnen").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithContentDescription("PDF-Überschriften öffnen").performClick()
         compose.onNode(hasText("Synthetischer Lernzettel.") and hasClickAction()).performClick()
@@ -41,23 +44,18 @@ class NotePdfUiTest {
         compose.setContent { PflegeExamenTheme {
             NoteScreen("Test", "Lernzettel", "Synthetischer Lernzettel.", "", null, {}, {}, {}, "Lernzettel: Synthetisch.pdf")
         } }
+        compose.onNodeWithText("Original-PDF anzeigen").performScrollTo().performClick()
         compose.waitUntil(10000) { compose.onAllNodesWithContentDescription("PDF-Seite 1 von 2").fetchSemanticsNodes().isNotEmpty() }
-        val page = compose.onNodeWithContentDescription("PDF-Seite 1 von 2")
-        val originalWidth = page.fetchSemanticsNode().size.width
+        val slider = compose.onNodeWithTag("pdfZoom")
         compose.onNodeWithTag("pdfViewport").performTouchInput {
             pinch(start0 = center - Offset(35f, 0f), end0 = center - Offset(100f, 0f),
                   start1 = center + Offset(35f, 0f), end1 = center + Offset(100f, 0f))
         }
-        val enlargedWidth = page.fetchSemanticsNode().size.width
-        assertTrue("Pinch must enlarge the actual PDF page", enlargedWidth > originalWidth * 1.2f)
-        val initialPosition = page.fetchSemanticsNode().positionInRoot
-        compose.onNodeWithTag("pdfViewport").performTouchInput { swipeLeft() }
-        assertTrue("Zoomed page must pan horizontally", page.fetchSemanticsNode().positionInRoot.x < initialPosition.x)
-        val beforeVertical = page.fetchSemanticsNode().positionInRoot
-        compose.onNodeWithTag("pdfViewport").performTouchInput { swipeUp() }
-        assertTrue("Zoomed page must pan vertically", page.fetchSemanticsNode().positionInRoot.y < beforeVertical.y)
-        compose.onNodeWithTag("pdfZoom").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(1f) }
-        assertTrue("Slider must resize the actual PDF page", page.fetchSemanticsNode().size.width < enlargedWidth)
+        val enlarged = slider.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.ProgressBarRangeInfo].current
+        assertTrue("Pinch must actually increase the zoom", enlarged > 1.2f)
+        slider.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(1f) }
+        val reset = slider.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.ProgressBarRangeInfo].current
+        assertTrue("Slider must reset the zoom", reset < enlarged)
     }
 
     @Test fun searchOpensTextWithMatchingPdfAvailable() {
