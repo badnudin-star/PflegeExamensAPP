@@ -52,7 +52,7 @@ class NotePdfUiTest {
                   start1 = center + Offset(35f, 0f), end1 = center + Offset(100f, 0f))
         }
         val enlarged = slider.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.ProgressBarRangeInfo].current
-        assertTrue("Pinch must actually increase the zoom", enlarged > 1.2f)
+        assertTrue("Pinch must actually increase the zoom, was $enlarged", enlarged > 1.2f)
         slider.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(1f) }
         val reset = slider.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.ProgressBarRangeInfo].current
         assertTrue("Slider must reset the zoom", reset < enlarged)

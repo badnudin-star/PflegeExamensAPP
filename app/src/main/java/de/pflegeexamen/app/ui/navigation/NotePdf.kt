@@ -6,6 +6,8 @@ import android.graphics.Color as AndroidColor
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.*
@@ -108,6 +110,9 @@ internal fun NotePdfDialog(source: String, body: String, headings: List<PdfHeadi
     var zoom by rememberSaveable(source, body) { mutableFloatStateOf(1f) }
     var showHeadings by rememberSaveable(source, body) { mutableStateOf(false) }
     var scrollReset by remember(source, body) { mutableIntStateOf(0) }
+    val transform = rememberTransformableState { zoomChange, _, _ ->
+        zoom = (zoom * zoomChange).coerceIn(1f, 3f)
+    }
     val result by produceState<PdfPageResult>(PdfPageResult.Loading, source, body, index) {
         value = PdfPageResult.Loading
         value = withContext(Dispatchers.IO) {
@@ -161,7 +166,7 @@ internal fun NotePdfDialog(source: String, body: String, headings: List<PdfHeadi
                                     view.setPage(page.bitmap)
                                     view.setZoom(zoom)
                                 },
-                                modifier = Modifier.weight(1f).fillMaxWidth().testTag("pdfViewport")
+                                modifier = Modifier.weight(1f).fillMaxWidth().testTag("pdfViewport").transformable(transform)
                                     .semantics { contentDescription = "PDF-Seite ${page.index + 1} von ${page.total}" }
                             )
                         }
