@@ -41,8 +41,8 @@ android {
         buildConfigField("String", "RANKING_URL", "\"$rankingUrl\"")
         buildConfigField("boolean", "ENABLE_RANKED_PARTICIPATION", enableRankedParticipation)
         buildConfigField("boolean", "ENABLE_APP_UPDATES", enableAppUpdates)
-        versionCode = 24
-        versionName = "3.0.13"
+        versionCode = 25
+        versionName = "3.0.14"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

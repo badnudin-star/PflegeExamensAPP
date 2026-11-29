@@ -332,6 +332,9 @@ internal fun NoteScreen(title: String, depth: String, body: String, query: Strin
     var showPdf by rememberSaveable(body, pdfSource) { mutableStateOf(false) }
     var autoPdfConsidered by rememberSaveable(body, pdfSource, query) { mutableStateOf(false) }
     val context = LocalContext.current.applicationContext
+    val pdfHeadings by produceState<List<PdfHeading>>(emptyList(), context, pdfSource, body) {
+        value = withContext(Dispatchers.IO) { loadNoteHeadings(context, pdfSource, body) }
+    }
     LaunchedEffect(body, pdfSource, query) {
         if (!autoPdfConsidered) {
             // A search opens the searchable text instead of hiding its match under a PDF.
@@ -342,18 +345,18 @@ internal fun NoteScreen(title: String, depth: String, body: String, query: Strin
             if (available) showPdf = true
         }
     }
-    if (showPdf && pdfSource != null) NotePdfDialog(pdfSource, body) { showPdf = false }
-    val blocks = remember(body, showFullText) {
-        if (showFullText) NotePresentation.fullTextBlocks(body) else NotePresentation.blocks(body)
+    if (showPdf && pdfSource != null) NotePdfDialog(pdfSource, body, pdfHeadings) { showPdf = false }
+    val blocks = remember(body, showFullText, pdfHeadings) {
+        if (showFullText) NotePresentation.fullTextBlocks(body) else NotePresentation.blocks(body, pdfHeadings.map { it.line }.toSet())
     }
     val headings = remember(blocks) { NotePresentation.headings(blocks) }
     var showContents by rememberSaveable(body) { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    var positioned by rememberSaveable(body, query, showFullText) { mutableStateOf(false) }
+    var positioned by rememberSaveable(body, query, showFullText, pdfHeadings) { mutableStateOf(false) }
     val firstMatch = remember(blocks, query) { NotePresentation.nextMatch(blocks, query) }
-    var selectedBlock by rememberSaveable(body, query, showFullText) { mutableIntStateOf(firstMatch?.blockIndex ?: -1) }
-    var selectedOffset by rememberSaveable(body, query, showFullText) { mutableIntStateOf(firstMatch?.offset ?: -1) }
+    var selectedBlock by rememberSaveable(body, query, showFullText, pdfHeadings) { mutableIntStateOf(firstMatch?.blockIndex ?: -1) }
+    var selectedOffset by rememberSaveable(body, query, showFullText, pdfHeadings) { mutableIntStateOf(firstMatch?.offset ?: -1) }
     val selected = remember(blocks, query, selectedBlock, selectedOffset, firstMatch) {
         NoteMatch(selectedBlock, selectedOffset).takeIf { NotePresentation.isMatch(blocks, query, it) } ?: firstMatch
     }
@@ -361,10 +364,10 @@ internal fun NoteScreen(title: String, depth: String, body: String, query: Strin
     val next = remember(blocks, query, selected) { selected?.let { NotePresentation.nextMatch(blocks, query, it) } }
     // Text layout offsets allow jumps to a particular occurrence inside a long paragraph.
     // Only composed items are retained, and pending jumps are cancelled by later choices.
-    val layouts = remember(body, showFullText) { mutableStateMapOf<Int, TextLayoutResult>() }
+    val layouts = remember(body, showFullText, pdfHeadings) { mutableStateMapOf<Int, TextLayoutResult>() }
     val density = LocalDensity.current
-    var sequence by remember(body, query, showFullText) { mutableIntStateOf(0) }
-    var jump by remember(body, query, showFullText) { mutableStateOf<NoteJump?>(null) }
+    var sequence by remember(body, query, showFullText, pdfHeadings) { mutableIntStateOf(0) }
+    var jump by remember(body, query, showFullText, pdfHeadings) { mutableStateOf<NoteJump?>(null) }
     fun jumpTo(blockIndex: Int, offset: Int?) {
         sequence++
         jump = NoteJump(blockIndex, offset, sequence)

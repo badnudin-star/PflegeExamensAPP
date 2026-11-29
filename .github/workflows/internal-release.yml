@@ -71,6 +71,8 @@ jobs:
           rm -rf app/src/main/assets/private/note_pdfs
           gh release download v3.0.10 --repo "$GITHUB_REPOSITORY" --pattern PflegeExamen-vc21.apk --dir "$RUNNER_TEMP"
           python ios/tools/bundle_public_apk_pdfs.py "$RUNNER_TEMP/PflegeExamen-vc21.apk" app/src/main/assets/learning_content.json app/src/main/assets/private/note_pdfs
+      - name: Überschriften aus Schriftinformationen der geprüften PDFs ermitteln
+        run: python tools/learning_import/generate_note_headings.py generate app/src/main/assets/private/note_pdfs app/src/main/assets/private/note_headings.json
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -110,9 +112,10 @@ jobs:
           # Public certificate previously checked against the tested 3.0.3 APK.
           printf '%s\n' 'Signer #1 certificate SHA-256 digest: 131ca778b5fac3e9d0cb30b3b49b6db476ed7745572f3c038805952672967425' > "$RUNNER_TEMP/expected-cert.txt"
           python tools/android_checks/compare_release_certificates.py "$RUNNER_TEMP/expected-cert.txt" "$RUNNER_TEMP/current-certs.txt"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='de.pflegeexamen.app' versionCode='24' versionName='3.0.13'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='de.pflegeexamen.app' versionCode='25' versionName='3.0.14'"
           python tools/android_checks/verify_release_apk.py "$APK" app/src/main/assets/learning_content.json
           python tools/learning_import/verify_pdf_bundle.py "$APK" app/src/main/assets/private/note_pdfs
+          python tools/learning_import/generate_note_headings.py verify "$APK" app/src/main/assets/private/note_headings.json
       - name: Interne APK als zeitlich begrenztes Artifact bereitstellen
         uses: actions/upload-artifact@v7
         with:
