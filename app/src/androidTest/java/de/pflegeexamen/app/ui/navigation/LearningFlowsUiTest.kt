@@ -379,44 +379,42 @@ class LearningFlowsUiTest {
 
     @Test fun noteOutlineJumpsToSelectedHeading() {
         val note = """
-            EXAMENSVORBEREITUNG · LERNZETTEL
+            EXAMEN 2027 | LERNZETTEL
             1
-            ERSTER ABSCHNITT
+            Erster Abschnitt [Test 1]
             Ein Text für den ersten Abschnitt.
-            ZWEITER ABSCHNITT
+            Zweiter Abschnitt [Test 2]
             Ein Text für den zweiten Abschnitt.
         """.trimIndent()
         compose.setContent {
             PflegeExamenTheme { NoteScreen("Testthema", "Lernzettel", note, "", null, {}, {}, {}) }
         }
         compose.onNodeWithContentDescription("Überschriften öffnen").performClick()
-        compose.onNode(hasText("ZWEITER ABSCHNITT") and hasClickAction()).performClick()
-        compose.onNodeWithText("ZWEITER ABSCHNITT").assertIsDisplayed()
+        compose.onNode(hasText("Zweiter Abschnitt [Test 2]") and hasClickAction()).performClick()
+        compose.onNodeWithText("Zweiter Abschnitt [Test 2]").assertIsDisplayed()
     }
 
     @Test fun noteFullTextCanShowHiddenExtractedSourcesAndReturn() {
         val note = "EXAMENSVORBEREITUNG · LERNZETTEL\n1\nGRUNDLAGEN\nLerntext.\nQUELLEN UND GRENZEN\nSynthetischer Quellenbegriff"
         compose.setContent { PflegeExamenTheme { NoteScreen("Testthema", "Neu", note, "", null, {}, {}, {}) } }
-        compose.onNodeWithText("Synthetischer Quellenbegriff", substring = true).assertDoesNotExist()
-        compose.onNodeWithText("Vollständigen Text anzeigen").performClick()
         compose.onNodeWithText("Synthetischer Quellenbegriff", substring = true).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Aufbereitete Ansicht").performScrollTo().performClick()
-        compose.onNodeWithText("Synthetischer Quellenbegriff", substring = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Überschriften öffnen").assertDoesNotExist()
+        compose.onNodeWithText("Textansicht für die Suche:", substring = true).assertExists()
     }
 
     @Test fun noteSearchJumpsToMatchAndRespectsLaterHeadingChoice() {
         val filler = (1..35).joinToString("\n\n") { "Langer Übungsabsatz Nummer $it mit etwas Text." }
-        val note = "EXAMENSVORBEREITUNG · LERNZETTEL\n1\nEINLEITUNG\n$filler\n\nABSCHLUSS\nHier steht das Nadelwort als Fundstelle."
+        val note = "EXAMEN 2027 | LERNZETTEL\n1\nEinleitung [Test 1]\n$filler\n\nAbschluss [Test 2]\nHier steht das Nadelwort als Fundstelle."
         val restore = StateRestorationTester(compose)
         restore.setContent {
             PflegeExamenTheme { NoteScreen("Testthema", "Lernzettel", note, "Nadelwort", null, {}, {}, {}) }
         }
         compose.onNodeWithText("Hier steht das Nadelwort als Fundstelle.").assertIsDisplayed()
         compose.onNodeWithContentDescription("Überschriften öffnen").performClick()
-        compose.onNode(hasText("EINLEITUNG") and hasClickAction()).performClick()
-        compose.onNodeWithText("EINLEITUNG").assertIsDisplayed()
+        compose.onNode(hasText("Einleitung [Test 1]") and hasClickAction()).performClick()
+        compose.onNodeWithText("Einleitung [Test 1]").assertIsDisplayed()
         restore.emulateSavedInstanceStateRestore()
-        compose.onNodeWithText("EINLEITUNG").assertIsDisplayed()
+        compose.onNodeWithText("Einleitung [Test 1]").assertIsDisplayed()
     }
 
     @Test fun noteSearchNavigatesBetweenMatchesAndKeepsSelectionAfterRestore() {

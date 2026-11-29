@@ -49,13 +49,13 @@ object NotePresentation {
                 if (upperHeading(line) && !line.startsWith("ABBILDUNG")) skipSources = false
                 else { i++; continue }
             }
-            if (line.contains('[') && !line.contains(']') && i + 1 < lines.size && lines[i + 1].contains(']')) {
+            if (old && line.contains('[') && !line.contains(']') && i + 1 < lines.size && lines[i + 1].contains(']')) {
                 val combined = "$line ${lines[i + 1]}"
                 if (oldHeading.matches(combined)) { line = combined; i++ }
             }
             when {
                 line.isEmpty() -> flushParagraph()
-                oldHeading.matches(line) || (modern && (upperHeading(line) || numberedHeading.matches(line))) -> {
+                (old && oldHeading.matches(line)) || (modern && (upperHeading(line) || numberedHeading.matches(line))) -> {
                     flushSection(); currentHeading = line
                 }
                 else -> {
@@ -70,8 +70,15 @@ object NotePresentation {
         return sections
     }
 
-    fun blocks(raw: String): List<NoteBlock> = sections(raw).flatMap { section ->
-        listOfNotNull(section.heading?.let { NoteBlock(it, true) }) + section.paragraphs.map { NoteBlock(it) }
+    /** Current PDFs have no reliable structural markup after text extraction.
+     * Never guess headings or drop sources: short lines and citations may be prose. */
+    fun isCurrentPdfText(raw: String): Boolean = raw.lines().any { it.trim().startsWith("EXAMENSVORBEREITUNG ·") }
+
+    fun blocks(raw: String): List<NoteBlock> {
+        if (isCurrentPdfText(raw)) return fullTextBlocks(raw)
+        return sections(raw).flatMap { section ->
+            listOfNotNull(section.heading?.let { NoteBlock(it, true) }) + section.paragraphs.map { NoteBlock(it) }
+        }
     }
 
     /** Complete extracted text, without removing headers, sources or table rows.

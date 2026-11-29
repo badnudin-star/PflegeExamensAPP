@@ -22,7 +22,7 @@ class NoteSearchIndexTest {
         assertEquals(NoteSearchHit(true, false), index.search("  NADELWORT ")["Thema"])
         assertEquals(NoteSearchHit(false, true), index.search("stichwort")["Thema"])
         assertFalse(index.search("Nadelwort").containsKey("Alt"))
-        assertTrue(index.search("VersteckterQuellenbegriff").isEmpty())
+        assertEquals(NoteSearchHit(true, false), index.search("VersteckterQuellenbegriff")["Thema"])
         assertTrue(index.search("interne Quelle").isEmpty())
         assertTrue(index.search("nicht angezeigt").isEmpty())
         assertTrue(index.search("  ").isEmpty())

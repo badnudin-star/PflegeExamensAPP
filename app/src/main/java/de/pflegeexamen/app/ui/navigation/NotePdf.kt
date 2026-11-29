@@ -6,6 +6,7 @@ import android.graphics.Color as AndroidColor
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -38,6 +39,18 @@ internal fun notePdfName(source: String): String? {
 
 internal fun noteTextDigest(body: String): String = MessageDigest.getInstance("SHA-256")
     .digest(body.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+
+/** Availability is guarded by the same text digest as rendering; never show a stale PDF. */
+internal fun matchingNotePdfAvailable(context: Context, source: String?, body: String): Boolean {
+    return try {
+        val name = source?.let(::notePdfName) ?: return false
+        val manifest = context.assets.open("$PDF_DIR/manifest.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val digest = Json.parseToJsonElement(manifest).jsonObject[name]?.jsonPrimitive?.content
+        if (digest != noteTextDigest(body)) return false
+        context.assets.open("$PDF_DIR/$name").use { }
+        true
+    } catch (_: Exception) { false }
+}
 
 private sealed interface PdfPageResult {
     data object Loading : PdfPageResult
@@ -79,6 +92,7 @@ private fun renderPage(context: Context, source: String, body: String, index: In
 internal fun NotePdfDialog(source: String, body: String, dismiss: () -> Unit) {
     val context = LocalContext.current.applicationContext
     var index by rememberSaveable(source, body) { mutableIntStateOf(0) }
+    var zoom by rememberSaveable(source, body) { mutableFloatStateOf(1f) }
     val result by produceState<PdfPageResult>(PdfPageResult.Loading, source, body, index) {
         value = PdfPageResult.Loading
         value = withContext(Dispatchers.IO) {
@@ -99,8 +113,19 @@ internal fun NotePdfDialog(source: String, body: String, dismiss: () -> Unit) {
                         Text("Das passende Original-PDF ist in dieser App-Version nicht verfügbar. Der Text bleibt weiterhin lesbar.")
                     }
                     is PdfPageResult.Page -> {
-                        Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
-                            Image(page.bitmap.asImageBitmap(), contentDescription = "PDF-Seite ${page.index + 1} von ${page.total}", modifier = Modifier.fillMaxWidth())
+                        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                            val pageWidth = maxWidth * zoom
+                            key(page.index) {
+                                Box(Modifier.fillMaxSize().horizontalScroll(rememberScrollState()).verticalScroll(rememberScrollState()),
+                                    contentAlignment = Alignment.TopStart) {
+                                    Image(page.bitmap.asImageBitmap(), contentDescription = "PDF-Seite ${page.index + 1} von ${page.total}", modifier = Modifier.width(pageWidth))
+                                }
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Zoom")
+                            Slider(value = zoom, onValueChange = { zoom = it }, valueRange = 1f..3f, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
+                            Text("${(zoom * 100).toInt()} %")
                         }
                         Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             TextButton(onClick = { index-- }, enabled = page.index > 0) { Text("Zurück") }
