@@ -118,6 +118,18 @@ class NotePresentationTest {
         assertEquals("Erster Absatz mit 😀 Nadelwort.\n\nZweiter Absatz mit NADELWORT.", raw)
     }
 
+    @Test fun `font-indexed headings preserve all text and keep fragments as prose`() {
+        val raw = "EXAMENSVORBEREITUNG · FRÜHJAHR 2027\n1\nDefinition und Anatomie\n" +
+            "Die Versorgung richtet sich nach\nZUSTAND\nund Symptomen [Quelle 2]\n" +
+            "Formen und Ursachen\nTabellenspalte   Wert\nQuellen\nQuelle"
+        val blocks = NotePresentation.blocks(raw, setOf(2, 6, 8))
+        assertEquals(raw, blocks.joinToString("\n") { it.text })
+        assertEquals(listOf("Definition und Anatomie", "Formen und Ursachen", "Quellen"),
+            NotePresentation.headings(blocks).map { it.text })
+        assertFalse(blocks.any { it.isHeading && it.text == "ZUSTAND" })
+        assertNotNull(NotePresentation.nextMatch(blocks, "ZUSTAND"))
+    }
+
     @Test fun `current PDF line fragments and citations never become headings`() {
         val raw = "EXAMENSVORBEREITUNG · LERNZETTEL\n1\n" +
             "Eine Behandlung richtet sich nach\nZUSTAND\nund Symptomen [Quelle 2]\n" +

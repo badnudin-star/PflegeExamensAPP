@@ -86,10 +86,11 @@ jobs:
           printf '%s' "$GOOGLE_CREDS" > "$GOOGLE_APPLICATION_CREDENTIALS"
           unset GOOGLE_CREDS
           python tools/learning_import/audit_practice.py
-      - name: Lernzettel-Schriftprobe (nur lesend)
+      - name: Schriftindex aller Lernzettel lesend prüfen
         env:
           GOOGLE_CREDS: ${{ secrets.LEARNING_DRIVE_CREDENTIALS }}
           LEARNING_DRIVE_FOLDER_ID: ${{ vars.LEARNING_DRIVE_FOLDER_ID }}
+          CONTENT_WORKER_ORIGIN: ${{ vars.CONTENT_WORKER_ORIGIN }}
         run: |
           set -eu
           umask 077
@@ -97,4 +98,15 @@ jobs:
           trap 'rm -f "$GOOGLE_APPLICATION_CREDENTIALS"' EXIT
           printf '%s' "$GOOGLE_CREDS" > "$GOOGLE_APPLICATION_CREDENTIALS"
           unset GOOGLE_CREDS
-          python tools/learning_import/inspect_note_layout.py
+          python tools/learning_import/bundle_published.py --url "${CONTENT_WORKER_ORIGIN}/content"
+          python tools/learning_import/bundle_note_pdfs.py
+          python tools/learning_import/generate_note_headings.py generate app/src/main/assets/private/note_pdfs "$RUNNER_TEMP/note_headings.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          data = json.loads((Path(os.environ['RUNNER_TEMP']) / 'note_headings.json').read_text())
+          counts = [len(item['headings']) for item in data.values()]
+          print(f'::notice title=PDF-Überschriftenprüfung::{len(counts)} Dateien; {sum(counts)} Überschriften; min {min(counts)}, max {max(counts)}; kein Inhalt veröffentlicht.')
+          for name in ('Herzinsuffizienz_Neu.pdf', 'Einfach_Herzinsuffizienz_einfach.pdf'):
+              print('::notice title=Beispiel ' + name + '::' + ' | '.join(h['text'] for h in data[name]['headings']))
+          PY

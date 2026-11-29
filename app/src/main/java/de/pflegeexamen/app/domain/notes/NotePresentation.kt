@@ -74,11 +74,30 @@ object NotePresentation {
      * Never guess headings or drop sources: short lines and citations may be prose. */
     fun isCurrentPdfText(raw: String): Boolean = raw.lines().any { it.trim().startsWith("EXAMENSVORBEREITUNG ·") }
 
-    fun blocks(raw: String): List<NoteBlock> {
-        if (isCurrentPdfText(raw)) return fullTextBlocks(raw)
+    fun blocks(raw: String, headingLines: Set<Int> = emptySet()): List<NoteBlock> {
+        if (isCurrentPdfText(raw)) return indexedTextBlocks(raw, headingLines)
         return sections(raw).flatMap { section ->
             listOfNotNull(section.heading?.let { NoteBlock(it, true) }) + section.paragraphs.map { NoteBlock(it) }
         }
+    }
+
+    /** Split only at font-indexed heading lines; no source characters are discarded. */
+    fun indexedTextBlocks(raw: String, headingLines: Set<Int>): List<NoteBlock> {
+        if (raw.isEmpty()) return emptyList()
+        val result = mutableListOf<NoteBlock>()
+        val pending = mutableListOf<String>()
+        fun flush() { if (pending.isNotEmpty()) { result.add(NoteBlock(pending.joinToString("\n"))); pending.clear() } }
+        raw.split('\n').forEachIndexed { index, line ->
+            if (index in headingLines && line.isNotBlank()) {
+                flush()
+                result.add(NoteBlock(line, true))
+            } else {
+                pending.add(line)
+                if (pending.size == 30) flush()
+            }
+        }
+        flush()
+        return result
     }
 
     /** Complete extracted text, without removing headers, sources or table rows.
