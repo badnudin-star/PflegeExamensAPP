@@ -84,7 +84,6 @@ struct NoteView: View {
     @EnvironmentObject private var progress: ProgressStore
     @State private var simple: Bool
     @State private var showPDF = false
-    @State private var didCheckOriginal = false
     init(note: Note, initiallySimple: Bool = false) {
         self.note = note
         _simple = State(initialValue: initiallySimple)
@@ -107,16 +106,6 @@ struct NoteView: View {
                 SourcesView(sources: note.sources)
             }.frame(maxWidth: .infinity, alignment: .leading).padding()
         }.navigationTitle(note.topic).navigationBarTitleDisplayMode(.inline)
-        .task {
-            guard !didCheckOriginal else { return }
-            didCheckOriginal = true
-            let index = simple ? 1 : 0
-            if note.sources.indices.contains(index),
-               let directory = Bundle.main.url(forResource: "note_pdfs", withExtension: nil),
-               NotePDFLocator.locate(directory: directory, source: note.sources[index], text: simple ? note.short : note.detailed) != nil {
-                showPDF = true
-            }
-        }
         .sheet(isPresented: $showPDF) {
             if note.sources.indices.contains(simple ? 1 : 0) {
                 NotePDFView(source: note.sources[simple ? 1 : 0], text: simple ? note.short : note.detailed)
