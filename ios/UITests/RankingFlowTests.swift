@@ -34,6 +34,26 @@ final class RankingFlowTests: XCTestCase {
         XCTAssertTrue(confirmDelete.waitForExistence(timeout: 5)); confirmDelete.tap()
         XCTAssertTrue(app.staticTexts["Die Löschung wurde bestätigt und der lokale Zugang entfernt."].waitForExistence(timeout: 10))
     }
+    func testSyntheticNoteOpensTextFirstAndPDFControls() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-synthetic-note-ui"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Original-PDF anzeigen"].waitForExistence(timeout: 20))
+        XCTAssertFalse(app.navigationBars["Original-Lernzettel"].exists)
+        XCTAssertTrue(app.buttons["note.headings"].waitForExistence(timeout: 10))
+        app.buttons["Original-PDF anzeigen"].tap()
+        XCTAssertTrue(app.navigationBars["Original-Lernzettel"].waitForExistence(timeout: 10))
+        let zoom = app.sliders["pdf.zoom"]
+        XCTAssertTrue(zoom.waitForExistence(timeout: 10))
+        zoom.adjust(toNormalizedSliderPosition: 0.75)
+        XCTAssertTrue(app.staticTexts["pdf.zoom.value"].label.contains("250"))
+        app.buttons["pdf.headings"].tap()
+        app.buttons["Synthetischer Lernzettel. – Seite 2"].tap()
+        XCTAssertTrue(app.staticTexts["Seite 2 / 2"].waitForExistence(timeout: 5))
+        app.buttons["Schließen"].tap()
+        XCTAssertTrue(app.buttons["Original-PDF anzeigen"].waitForExistence(timeout: 5))
+    }
     private func show(_ element: XCUIElement, in app: XCUIApplication) {
         if element.isHittable { return }
         for _ in 0..<8 {

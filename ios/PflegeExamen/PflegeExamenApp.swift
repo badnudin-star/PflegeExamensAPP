@@ -7,6 +7,10 @@ struct PflegeExamenApp: App {
             #if RANKING_UI_TEST
             if ProcessInfo.processInfo.arguments.contains("-synthetic-ranking-ui") {
                 NavigationStack { RankedParticipationView(model: SyntheticRankingUI.model()) }
+            } else if ProcessInfo.processInfo.arguments.contains("-synthetic-note-ui") {
+                NavigationStack {
+                    NoteView(note: Note(topic: "Testlernzettel", short: "Synthetischer Lernzettel.", balanced: "Synthetischer Lernzettel.", detailed: "Synthetischer Lernzettel.", sources: ["Lernzettel: Synthetisch.pdf", "Lernzettel: Synthetisch.pdf"]))
+                }.environmentObject(ProgressStore())
             } else { RootView() }
             #else
             RootView()
@@ -84,32 +88,53 @@ struct NoteView: View {
     @EnvironmentObject private var progress: ProgressStore
     @State private var simple: Bool
     @State private var showPDF = false
+    @State private var headings: [NoteHeading] = []
+    private var currentText: String { simple ? note.short : note.detailed }
+    private var currentSource: String { note.sources.indices.contains(simple ? 1 : 0) ? note.sources[simple ? 1 : 0] : "" }
     init(note: Note, initiallySimple: Bool = false) {
         self.note = note
         _simple = State(initialValue: initiallySimple)
     }
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Picker("Version", selection: $simple) {
-                    Text("Neu").tag(false); Text("Einfach").tag(true)
-                }.pickerStyle(.segmented)
-                Button(progress.readNotes.contains(note.topic) ? "Als ungelesen markieren" : "Als gelesen markieren") {
-                    progress.toggleRead(note.topic)
-                }.buttonStyle(.bordered)
-                if note.sources.indices.contains(simple ? 1 : 0),
-                   NotePDFLocator.fileName(note.sources[simple ? 1 : 0]) != nil {
-                    Button("Original-PDF anzeigen") { showPDF = true }.buttonStyle(.bordered)
-                }
-                Text("Textansicht: Tabellen, Bilder und Layout können abweichen. Für die Originaldarstellung das PDF öffnen.").font(.footnote)
-                Text(simple ? note.short : note.detailed).textSelection(.enabled)
-                SourcesView(sources: note.sources)
-            }.frame(maxWidth: .infinity, alignment: .leading).padding()
-        }.navigationTitle(note.topic).navigationBarTitleDisplayMode(.inline)
-        .sheet(isPresented: $showPDF) {
-            if note.sources.indices.contains(simple ? 1 : 0) {
-                NotePDFView(source: note.sources[simple ? 1 : 0], text: simple ? note.short : note.detailed)
+        ScrollViewReader { scroll in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Picker("Version", selection: $simple) {
+                        Text("Neu").tag(false); Text("Einfach").tag(true)
+                    }.pickerStyle(.segmented)
+                    Button(progress.readNotes.contains(note.topic) ? "Als ungelesen markieren" : "Als gelesen markieren") {
+                        progress.toggleRead(note.topic)
+                    }.buttonStyle(.bordered)
+                    if NotePDFLocator.fileName(currentSource) != nil {
+                        Button("Original-PDF anzeigen") { showPDF = true }.buttonStyle(.bordered)
+                    }
+                    if !headings.isEmpty {
+                        Menu("Überschriften") {
+                            ForEach(headings) { heading in
+                                Button(heading.text) { scroll.scrollTo(heading.line, anchor: .top) }
+                            }
+                        }.accessibilityIdentifier("note.headings")
+                    }
+                    Text("Textansicht: Tabellen, Bilder und Layout können abweichen. Für die Originaldarstellung das PDF öffnen.").font(.footnote)
+                    ForEach(noteTextBlocks(currentText, headings: headings)) { block in
+                        Text(block.text).font(block.heading ? .headline : .body)
+                            .textSelection(.enabled).id(block.id)
+                    }
+                    SourcesView(sources: note.sources)
+                }.frame(maxWidth: .infinity, alignment: .leading).padding()
             }
+        }.navigationTitle(note.topic).navigationBarTitleDisplayMode(.inline)
+        .task(id: currentSource + "\u{0}" + currentText) {
+            headings = []
+            guard let directory = Bundle.main.url(forResource: "note_pdfs", withExtension: nil) else { return }
+            let source = currentSource, text = currentText
+            let loaded = await Task.detached(priority: .userInitiated) {
+                NoteHeadingIndex.load(directory: directory, source: source, text: text)
+            }.value
+            if !Task.isCancelled { headings = loaded }
+        }
+        .sheet(isPresented: $showPDF) {
+            NotePDFView(source: currentSource, text: currentText, headings: headings)
         }
     }
 }

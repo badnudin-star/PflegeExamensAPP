@@ -38,7 +38,7 @@ def verify(path, pdf_directory=None):
         # Canary for the simulator-only synthetic UI entry point. This catches
         # this specific accidental test-flag leak; it is not a general proof
         # that a binary contains no other test code or unsafe features.
-        if b'-synthetic-ranking-ui' in executable:
+        if any(marker in executable for marker in (b'-synthetic-ranking-ui', b'-synthetic-note-ui')):
             raise ValueError('Simulator-Testoberfläche darf nicht in die iPhone-IPA')
         catalog = json.loads(archive.read(APP + 'learning_content.json'))
         if catalog.get('schemaVersion') != 1 or not catalog.get('notes'):
