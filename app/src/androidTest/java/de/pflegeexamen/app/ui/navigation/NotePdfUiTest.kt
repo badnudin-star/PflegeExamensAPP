@@ -14,14 +14,24 @@ class NotePdfUiTest {
         compose.setContent { PflegeExamenTheme {
             NoteScreen("Test", "Lernzettel", "Synthetischer Lernzettel.", "", null, {}, {}, {}, "Lernzettel: Synthetisch.pdf")
         } }
-        compose.onNodeWithText("Original-PDF anzeigen").performScrollTo().performClick()
         compose.waitUntil(10000) { compose.onAllNodesWithContentDescription("PDF-Seite 1 von 2").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithContentDescription("PDF-Seite 1 von 2").assertIsDisplayed()
+        compose.onNodeWithText("Zoom").assertIsDisplayed()
         compose.onNodeWithText("Weiter").performClick()
         compose.waitUntil(10000) { compose.onAllNodesWithContentDescription("PDF-Seite 2 von 2").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithContentDescription("PDF-Seite 2 von 2").assertIsDisplayed()
         compose.onNodeWithContentDescription("Schließen").performClick()
         compose.onNodeWithText("Original-PDF anzeigen").assertExists()
+    }
+
+    @Test fun searchOpensTextWithMatchingPdfAvailable() {
+        compose.setContent { PflegeExamenTheme {
+            NoteScreen("Test", "Lernzettel", "Synthetischer Lernzettel.", "Lernzettel", null, {}, {}, {}, "Lernzettel: Synthetisch.pdf")
+        } }
+        compose.onNodeWithText("Suchtreffer: Lernzettel").assertExists()
+        compose.onNodeWithContentDescription("PDF-Seite 1 von 2").assertDoesNotExist()
+        compose.onNodeWithText("Original-PDF anzeigen").performScrollTo().performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithContentDescription("PDF-Seite 1 von 2").fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun changedTextCannotShowOutdatedPdf() {

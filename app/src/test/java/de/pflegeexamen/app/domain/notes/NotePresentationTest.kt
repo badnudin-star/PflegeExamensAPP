@@ -81,9 +81,8 @@ class NotePresentationTest {
         val before = raw.toString()
         val blocks = NotePresentation.blocks(raw)
         val headings = NotePresentation.headings(blocks)
-        assertEquals(listOf("GRUNDLAGEN", "MASSNAHMEN"), headings.map { it.text })
-        assertTrue(headings.all { blocks[it.blockIndex].isHeading && blocks[it.blockIndex].text == it.text })
-        assertFalse(headings.toString().contains("QUELLEN"))
+        assertTrue(headings.isEmpty())
+        assertEquals(raw, blocks.joinToString("\n") { it.text })
         assertEquals(before, raw)
     }
 
@@ -119,7 +118,17 @@ class NotePresentationTest {
         assertEquals("Erster Absatz mit 😀 Nadelwort.\n\nZweiter Absatz mit NADELWORT.", raw)
     }
 
-    @Test fun `new PDFs present headings and hide end references`() {
+    @Test fun `current PDF line fragments and citations never become headings`() {
+        val raw = "EXAMENSVORBEREITUNG · LERNZETTEL\n1\n" +
+            "Eine Behandlung richtet sich nach\nZUSTAND\nund Symptomen [Quelle 2]\n" +
+            "01 · DOSIS\nTabellenspalte   Wert\nQUELLEN UND GRENZEN\nQuelle"
+        val blocks = NotePresentation.blocks(raw)
+        assertTrue(blocks.none { it.isHeading })
+        assertEquals(raw, blocks.joinToString("\n") { it.text })
+        assertNotNull(NotePresentation.nextMatch(blocks, "ZUSTAND"))
+    }
+
+    @Test fun `new PDFs keep prose citations and sources without guessing headings`() {
         val text = """
             EXAMENSVORBEREITUNG · LERNZETTEL
             1
@@ -133,9 +142,10 @@ class NotePresentationTest {
             Interne Referenzen nicht anzeigen.
         """.trimIndent()
         val blocks = NotePresentation.blocks(text)
-        assertTrue(blocks.any { it.isHeading && it.text == "WANN IST ES EIN NOTFALL?" })
+        assertTrue(blocks.none { it.isHeading })
+        assertEquals(text, blocks.joinToString("\n") { it.text })
         assertTrue(blocks.any { it.text.contains("Atemnot") })
-        assertFalse(blocks.toString().contains("Interne Referenzen"))
+        assertTrue(blocks.toString().contains("Interne Referenzen"))
         assertEquals(blocks.indexOfFirst { it.text.contains("Atemnot") }, NotePresentation.firstMatch(blocks, "atemnot"))
         assertNull(NotePresentation.firstMatch(blocks, "  "))
         assertNull(NotePresentation.firstMatch(blocks, "fehlt"))

@@ -330,6 +330,18 @@ internal fun NoteScreen(title: String, depth: String, body: String, query: Strin
     openCards: () -> Unit, manageLearned: () -> Unit, back: () -> Unit, pdfSource: String? = null) {
     var showFullText by rememberSaveable(body) { mutableStateOf(false) }
     var showPdf by rememberSaveable(body, pdfSource) { mutableStateOf(false) }
+    var autoPdfConsidered by rememberSaveable(body, pdfSource, query) { mutableStateOf(false) }
+    val context = LocalContext.current.applicationContext
+    LaunchedEffect(body, pdfSource, query) {
+        if (!autoPdfConsidered) {
+            // A search opens the searchable text instead of hiding its match under a PDF.
+            val available = query.isBlank() && withContext(Dispatchers.IO) {
+                matchingNotePdfAvailable(context, pdfSource, body)
+            }
+            autoPdfConsidered = true
+            if (available) showPdf = true
+        }
+    }
     if (showPdf && pdfSource != null) NotePdfDialog(pdfSource, body) { showPdf = false }
     val blocks = remember(body, showFullText) {
         if (showFullText) NotePresentation.fullTextBlocks(body) else NotePresentation.blocks(body)
@@ -417,13 +429,15 @@ internal fun NoteScreen(title: String, depth: String, body: String, query: Strin
                         style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                     Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text("Inhalte und aktuelle Vorgaben vor der Anwendung prüfen.", style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick = {
-                        showFullText = !showFullText
-                        scope.launch { listState.scrollToItem(0) }
-                    }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (showFullText) "Aufbereitete Ansicht" else "Vollständigen Text anzeigen")
+                    if (!NotePresentation.isCurrentPdfText(body)) {
+                        OutlinedButton(onClick = {
+                            showFullText = !showFullText
+                            scope.launch { listState.scrollToItem(0) }
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (showFullText) "Aufbereitete Ansicht" else "Vollständigen Text anzeigen")
+                        }
                     }
-                    if (showFullText) Text("Vollständiger extrahierter Text inklusive Quellen. Bilder und PDF-Layout sind nicht enthalten.", style = MaterialTheme.typography.bodySmall)
+                    if (showFullText || NotePresentation.isCurrentPdfText(body)) Text("Textansicht für die Suche: Tabellen, Bilder und PDF-Layout können abweichen. Für die Originaldarstellung das PDF öffnen.", style = MaterialTheme.typography.bodySmall)
                     if (pdfSource != null && notePdfName(pdfSource) != null) {
                         OutlinedButton(onClick = { showPdf = true }, modifier = Modifier.fillMaxWidth()) { Text("Original-PDF anzeigen") }
                         Text("Das Original ist nur verfügbar, wenn es zum angezeigten Text passt und in dieser App-Version enthalten ist.", style = MaterialTheme.typography.bodySmall)
