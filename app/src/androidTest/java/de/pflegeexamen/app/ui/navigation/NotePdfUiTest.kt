@@ -43,15 +43,15 @@ class NotePdfUiTest {
         } }
         compose.waitUntil(10000) { compose.onAllNodesWithContentDescription("PDF-Seite 1 von 2").fetchSemanticsNodes().isNotEmpty() }
         val page = compose.onNodeWithContentDescription("PDF-Seite 1 von 2")
-        val originalWidth = page.getUnclippedBoundsInRoot().width
+        val originalWidth = page.fetchSemanticsNode().size.width
         compose.onNodeWithTag("pdfViewport").performTouchInput {
             pinch(start0 = center - Offset(35f, 0f), end0 = center - Offset(100f, 0f),
                   start1 = center + Offset(35f, 0f), end1 = center + Offset(100f, 0f))
         }
-        val enlargedWidth = page.getUnclippedBoundsInRoot().width
+        val enlargedWidth = page.fetchSemanticsNode().size.width
         assertTrue("Pinch must enlarge the actual PDF page", enlargedWidth > originalWidth * 1.2f)
-        compose.onNode(hasProgressBarRangeInfo()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(1f) }
-        assertTrue("Slider must resize the actual PDF page", page.getUnclippedBoundsInRoot().width < enlargedWidth)
+        compose.onNodeWithTag("pdfZoom").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(1f) }
+        assertTrue("Slider must resize the actual PDF page", page.fetchSemanticsNode().size.width < enlargedWidth)
     }
 
     @Test fun searchOpensTextWithMatchingPdfAvailable() {

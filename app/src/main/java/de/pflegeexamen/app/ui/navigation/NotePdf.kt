@@ -180,7 +180,7 @@ internal fun NotePdfDialog(source: String, body: String, headings: List<PdfHeadi
                         }
                         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("Zoom")
-                            Slider(value = zoom, onValueChange = { zoom = it }, valueRange = 1f..3f, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
+                            Slider(value = zoom, onValueChange = { zoom = it }, valueRange = 1f..3f, modifier = Modifier.weight(1f).padding(horizontal = 8.dp).testTag("pdfZoom"))
                             Text("${(zoom * 100).toInt()} %")
                         }
                         Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
