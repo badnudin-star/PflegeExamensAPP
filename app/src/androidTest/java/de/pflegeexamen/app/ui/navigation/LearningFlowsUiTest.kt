@@ -97,6 +97,26 @@ class LearningFlowsUiTest {
         compose.onNodeWithText("App nicht deinstallieren und App-Daten nicht löschen", substring = true).assertIsDisplayed()
     }
 
+    @Test fun welcomeRequiresExplicitConsentBeforeRegistering() {
+        var calls = 0; var completed = false
+        val service = object : RankedParticipationService {
+            override suspend fun status(): RegistrationState = RegistrationState.NotPrepared
+            override suspend fun register(name: String): RegistrationState { calls++; return RegistrationState.Registered(name) }
+            override suspend fun load(): RankedQuizStart = throw AssertionError("No quiz")
+            override suspend fun submit(quiz: RankedQuiz, answers: List<RankedAnswer>): SubmissionResult = throw AssertionError("No submission")
+            override suspend fun deleteAccount(): AccountDeletionResult = throw AssertionError("No deletion")
+            override suspend fun exportRecovery(): RecoveryExport = throw AssertionError("No export")
+            override suspend fun restoreRecovery(code: String): RecoveryRestore = throw AssertionError("No restore")
+        }
+        compose.setContent { PflegeExamenTheme { RankingWelcomeDialog(service) { completed = true } } }
+        compose.onNodeWithTag("rankingWelcomeJoin").assertIsNotEnabled()
+        compose.runOnIdle { assertEquals(0, calls) }
+        compose.onNodeWithTag("rankingWelcomeName").performTextInput("LernFuchs")
+        compose.runOnIdle { assertEquals(0, calls) }
+        compose.onNodeWithTag("rankingWelcomeJoin").performClick()
+        compose.runOnIdle { assertEquals(1, calls); assertTrue(completed) }
+    }
+
     @Test fun recoveryRequiresOptInAndDoesNotRestoreSensitiveDialogState() {
         val token = "ab".repeat(32); val code = token.chunked(8).joinToString("-")
         var exports=0; var restores=0

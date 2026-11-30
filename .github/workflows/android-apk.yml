@@ -96,7 +96,8 @@ jobs:
           log = Path(os.environ['RUNNER_TEMP']) / 'ui-gradle.log'
           if log.exists():
               for line in log.read_text(errors='replace').splitlines():
-                  if line.startswith('e: ') or ' FAILED ' in line or ' failed.' in line:
+                  if (line.startswith('e: ') or ' FAILED ' in line or ' failed.' in line or
+                          any(marker in line for marker in ('What went wrong:', 'Execution failed', 'Could not ', 'Caused by:', 'Exception:', 'FAILURE:'))):
                       messages.append(line[:1000])
           for report in Path('app/build/outputs/androidTest-results/connected').rglob('*.xml'):
               for case in ET.parse(report).iter('testcase'):

@@ -4,6 +4,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class NotePresentationTest {
+    @Test fun `original pages follow their text including picture only pages`() {
+        val raw = "Eins\nTabelle A\n\nZwei\nBild\nQuelle"
+        val ends = listOf(1, 1, 4, 5)
+        val blocks = NotePresentation.indexedTextBlocks(raw, setOf(3), ends.map { it + 1 }.toSet())
+        assertEquals(raw, blocks.joinToString("\n") { it.text })
+        val placements = NotePresentation.pagesAfterBlocks(blocks, ends)
+        assertEquals(listOf(0, 1, 2, 3), placements.toSortedMap().values.flatten())
+        assertEquals(listOf(0, 1), placements[0])
+        assertEquals(listOf(2), placements[3])
+    }
     @Test fun `formats PDF pages and retains important prose and inline citations`() {
         val text = """
             EXAMEN 2027 | LERNZETTEL

@@ -27,11 +27,15 @@ def extract_headings(reader, expected_digest):
     digest = hashlib.sha256(raw.encode('utf-8')).hexdigest()
     if digest != expected_digest:
         raise ValueError('PDF text does not match bundle manifest')
-    headings = []
+    headings, page_ends = [], []
     cursor = 0
     for page_number, (text, titles) in enumerate(zip(page_texts, candidates, strict=True)):
         stripped = text.strip()
-        if not stripped: continue
+        if not stripped:
+            # A picture-only page cannot be aligned to text. Attach it at the
+            # preceding boundary (or at the first line) instead of omitting it.
+            page_ends.append(raw[:cursor].count('\n'))
+            continue
         start = raw.find(stripped, cursor)
         if start < 0: raise ValueError('cannot align PDF page with extracted text')
         start_line = raw[:start].count('\n')
@@ -42,8 +46,10 @@ def extract_headings(reader, expected_digest):
             if len(matches) == 1:
                 headings.append({'line': start_line + matches[0], 'page': page_number, 'text': title})
         cursor = start + len(stripped)
+        page_ends.append(raw[:cursor].count('\n'))
     # PDF visitors may emit a fragment more than once: only keep unique positions.
-    return {'digest': digest, 'headings': sorted({h['line']: h for h in headings}.values(), key=lambda h: h['line'])}
+    return {'digest': digest, 'headings': sorted({h['line']: h for h in headings}.values(), key=lambda h: h['line']),
+            'pageEnds': page_ends}
 
 
 def generate(directory, output):

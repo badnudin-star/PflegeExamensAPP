@@ -113,6 +113,7 @@ internal fun LearningAppContent(catalog: LearningCatalog, store: PublishedConten
     val nav = rememberNavController()
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
     val showNavigation = destinations.any { it.route == route }
+    RankingWelcome()
     Scaffold(bottomBar = {
         if (showNavigation) NavigationBar {
             destinations.forEach { destination ->
@@ -330,14 +331,20 @@ internal fun NoteScreen(title: String, depth: String, body: String, query: Strin
     openCards: () -> Unit, manageLearned: () -> Unit, back: () -> Unit, pdfSource: String? = null) {
     var showFullText by rememberSaveable(body) { mutableStateOf(false) }
     var showPdf by rememberSaveable(body, pdfSource) { mutableStateOf(false) }
+    var pdfStartPage by rememberSaveable(body, pdfSource) { mutableIntStateOf(0) }
     val context = LocalContext.current.applicationContext
-    val pdfHeadings by produceState<List<PdfHeading>>(emptyList(), context, pdfSource, body) {
-        value = withContext(Dispatchers.IO) { loadNoteHeadings(context, pdfSource, body) }
+    val pdfIndex by produceState<PdfHeadingIndex?>(null, context, pdfSource, body) {
+        value = withContext(Dispatchers.IO) { loadNoteIndex(context, pdfSource, body) }
     }
-    if (showPdf && pdfSource != null) NotePdfDialog(pdfSource, body, pdfHeadings) { showPdf = false }
-    val blocks = remember(body, showFullText, pdfHeadings) {
-        if (showFullText) NotePresentation.fullTextBlocks(body) else NotePresentation.blocks(body, pdfHeadings.map { it.line }.toSet())
+    val pdfHeadings = pdfIndex?.headings.orEmpty()
+    val pageEnds = pdfIndex?.pageEnds.orEmpty()
+    if (showPdf && pdfSource != null) NotePdfDialog(pdfSource, body, pdfHeadings, initialPage = pdfStartPage) { showPdf = false }
+    val blocks = remember(body, showFullText, pdfHeadings, pageEnds) {
+        if (pageEnds.isNotEmpty()) NotePresentation.indexedTextBlocks(body,
+            if (showFullText) emptySet() else pdfHeadings.map { it.line }.toSet(), pageEnds.map { it + 1 }.toSet())
+        else if (showFullText) NotePresentation.fullTextBlocks(body) else NotePresentation.blocks(body, pdfHeadings.map { it.line }.toSet())
     }
+    val inlinePages = remember(blocks, pageEnds) { NotePresentation.pagesAfterBlocks(blocks, pageEnds) }
     val headings = remember(blocks) { NotePresentation.headings(blocks) }
     var showContents by rememberSaveable(body) { mutableStateOf(false) }
     val listState = rememberLazyListState()
@@ -429,9 +436,10 @@ internal fun NoteScreen(title: String, depth: String, body: String, query: Strin
                             Text(if (showFullText) "Aufbereitete Ansicht" else "Vollständigen Text anzeigen")
                         }
                     }
-                    if (showFullText || NotePresentation.isCurrentPdfText(body)) Text("Textansicht für die Suche: Tabellen, Bilder und PDF-Layout können abweichen. Für die Originaldarstellung das PDF öffnen.", style = MaterialTheme.typography.bodySmall)
+                    if (pageEnds.isNotEmpty()) Text("Nach jedem Textabschnitt erscheint die zugehörige Originalseite mit Tabellen und Bildern. Zum Vergrößern antippen.", style = MaterialTheme.typography.bodySmall)
+                    else if (showFullText || NotePresentation.isCurrentPdfText(body)) Text("Textansicht für die Suche: Tabellen, Bilder und PDF-Layout können abweichen. Für die Originaldarstellung das PDF öffnen.", style = MaterialTheme.typography.bodySmall)
                     if (pdfSource != null && notePdfName(pdfSource) != null) {
-                        OutlinedButton(onClick = { showPdf = true }, modifier = Modifier.fillMaxWidth()) { Text("Original-PDF anzeigen") }
+                        OutlinedButton(onClick = { pdfStartPage = 0; showPdf = true }, modifier = Modifier.fillMaxWidth()) { Text("Original-PDF anzeigen") }
                         Text("Das Original ist nur verfügbar, wenn es zum angezeigten Text passt und in dieser App-Version enthalten ist.", style = MaterialTheme.typography.bodySmall)
                     }
                     if (counts != null) {
@@ -470,13 +478,18 @@ internal fun NoteScreen(title: String, depth: String, body: String, query: Strin
                 DisposableEffect(blockIndex, block.text, layouts) {
                     onDispose { layouts.remove(blockIndex) }
                 }
-                ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
-                    Text(display, Modifier.fillMaxWidth().padding(if (block.isHeading) 14.dp else 18.dp),
-                        style = if (block.isHeading) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
-                        fontSize = if (block.isHeading) 18.sp else 17.sp, lineHeight = 27.sp,
-                        fontWeight = if (block.isHeading) FontWeight.Bold else FontWeight.Normal,
-                        color = if (block.isHeading) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                        onTextLayout = { layout -> layouts[blockIndex] = layout })
+                Column {
+                    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+                        Text(display, Modifier.fillMaxWidth().padding(if (block.isHeading) 14.dp else 18.dp),
+                            style = if (block.isHeading) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
+                            fontSize = if (block.isHeading) 18.sp else 17.sp, lineHeight = 27.sp,
+                            fontWeight = if (block.isHeading) FontWeight.Bold else FontWeight.Normal,
+                            color = if (block.isHeading) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            onTextLayout = { layout -> layouts[blockIndex] = layout })
+                    }
+                    if (pdfSource != null) inlinePages[blockIndex].orEmpty().forEach { page ->
+                        InlinePdfPage(pdfSource, body, page) { pdfStartPage = page; showPdf = true }
+                    }
                 }
             }
             if (blocks.isEmpty()) item { Text("Lernzettel nicht verfügbar.") }

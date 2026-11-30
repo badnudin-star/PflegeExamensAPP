@@ -28,7 +28,14 @@ class HeadingIndexTest(unittest.TestCase):
         self.assertEqual([(h['text'], h['page']) for h in index['headings']],
                          [('Definition und Anatomie', 0), ('Warnzeichen und Beratung', 1)])
         self.assertTrue(all(lines[h['line']].strip() == h['text'] for h in index['headings']))
+        self.assertEqual(index['pageEnds'], [5, len(lines) - 1])
         with self.assertRaises(ValueError): extract_headings(Reader([first, second]), '0' * 64)
+
+    def test_picture_only_pages_are_not_omitted(self):
+        pages = [Page([]), Page([('Text\n', 'Regular', 9)]), Page([])]
+        raw = '\n\n'.join(''.join(r[0] for r in page.rows) for page in pages).strip()
+        index = extract_headings(Reader(pages), hashlib.sha256(raw.encode()).hexdigest())
+        self.assertEqual(index['pageEnds'], [0, 0, 0])
 
     def test_ambiguous_and_split_bold_lines_are_not_promoted(self):
         page = Page([('Definition\n', 'Bold', 11.5), ('Definition\n', 'Regular', 9.2),

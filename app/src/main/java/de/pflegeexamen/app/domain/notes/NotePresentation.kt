@@ -74,20 +74,21 @@ object NotePresentation {
      * Never guess headings or drop sources: short lines and citations may be prose. */
     fun isCurrentPdfText(raw: String): Boolean = raw.lines().any { it.trim().startsWith("EXAMENSVORBEREITUNG ·") }
 
-    fun blocks(raw: String, headingLines: Set<Int> = emptySet()): List<NoteBlock> {
-        if (isCurrentPdfText(raw)) return indexedTextBlocks(raw, headingLines)
+    fun blocks(raw: String, headingLines: Set<Int> = emptySet(), breakBeforeLines: Set<Int> = emptySet()): List<NoteBlock> {
+        if (isCurrentPdfText(raw)) return indexedTextBlocks(raw, headingLines, breakBeforeLines)
         return sections(raw).flatMap { section ->
             listOfNotNull(section.heading?.let { NoteBlock(it, true) }) + section.paragraphs.map { NoteBlock(it) }
         }
     }
 
     /** Split only at font-indexed heading lines; no source characters are discarded. */
-    fun indexedTextBlocks(raw: String, headingLines: Set<Int>): List<NoteBlock> {
+    fun indexedTextBlocks(raw: String, headingLines: Set<Int>, breakBeforeLines: Set<Int> = emptySet()): List<NoteBlock> {
         if (raw.isEmpty()) return emptyList()
         val result = mutableListOf<NoteBlock>()
         val pending = mutableListOf<String>()
         fun flush() { if (pending.isNotEmpty()) { result.add(NoteBlock(pending.joinToString("\n"))); pending.clear() } }
         raw.split('\n').forEachIndexed { index, line ->
+            if (index in breakBeforeLines) flush()
             if (index in headingLines && line.isNotBlank()) {
                 flush()
                 result.add(NoteBlock(line, true))
@@ -97,6 +98,22 @@ object NotePresentation {
             }
         }
         flush()
+        return result
+    }
+
+    /** Place each original page after the text block containing its last extracted line. */
+    fun pagesAfterBlocks(blocks: List<NoteBlock>, pageEnds: List<Int>): Map<Int, List<Int>> {
+        if (blocks.isEmpty() || pageEnds.isEmpty()) return emptyMap()
+        val result = mutableMapOf<Int, MutableList<Int>>()
+        var page = 0
+        var line = 0
+        blocks.forEachIndexed { blockIndex, block ->
+            val end = line + block.text.count { it == '\n' }
+            while (page < pageEnds.size && pageEnds[page] <= end) {
+                result.getOrPut(blockIndex) { mutableListOf() }.add(page++)
+            }
+            line = end + 1
+        }
         return result
     }
 

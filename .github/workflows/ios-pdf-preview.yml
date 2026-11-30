@@ -51,7 +51,7 @@ jobs:
           set -o pipefail
           xcodebuild -project ios/PflegeExamen.xcodeproj -scheme PflegeExamen -configuration Release \
             -sdk iphoneos -derivedDataPath "$RUNNER_TEMP/ios-device" \
-            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee "$RUNNER_TEMP/xcode-device.log" || {
+            CODE_SIGNING_ALLOWED=NO OTHER_SWIFT_FLAGS='$(inherited) -D ENABLE_IOS_RANKED_PREVIEW' build 2>&1 | tee "$RUNNER_TEMP/xcode-device.log" || {
               python3 -c 'import pathlib,sys; lines=pathlib.Path(sys.argv[1]).read_text(errors="replace").splitlines(); matches=[x for x in lines if "error:" in x.lower()]; print("::error title=iPhone build::" + (" | ".join(matches[-8:]) or "Build failed; see job log").replace("%", "%25"))' "$RUNNER_TEMP/xcode-device.log"
               exit 1
           }

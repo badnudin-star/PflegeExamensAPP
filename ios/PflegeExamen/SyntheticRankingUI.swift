@@ -1,5 +1,6 @@
 #if RANKING_UI_TEST
 import Foundation
+import SwiftUI
 
 // Compiled ONLY into a dedicated simulator UI-test build, never the release IPA.
 // It contains no real accounts or network requests.
@@ -57,6 +58,14 @@ enum SyntheticRankingUI {
     static func model() -> RankedParticipationModel {
         let account = RankingAccount(storage: SyntheticUIStorage(), transport: SyntheticUITransport(), tokenGenerator: { String(repeating: "b", count: 64) })
         return RankedParticipationModel(account: account, loader: SyntheticUIQuiz())
+    }
+}
+struct SyntheticWelcomeUI: View {
+    @StateObject private var model = SyntheticRankingUI.model()
+    @State private var finished = false
+    var body: some View {
+        if finished { Text("Willkommen abgeschlossen") }
+        else { RankingWelcomeView(model: model) { finished = true } }
     }
 }
 #endif

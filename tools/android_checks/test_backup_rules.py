@@ -7,7 +7,8 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[2]
 RES = ROOT / 'app/src/main/res/xml'
 ANDROID = '{http://schemas.android.com/apk/res/android}'
-SENSITIVE_PREFS = {'pflege_examen_prefs.xml', 'pflege_examen_ranking_prefs.xml'}
+# The onboarding marker must not migrate without its device-only ranking token.
+SENSITIVE_PREFS = {'pflege_examen_prefs.xml', 'pflege_examen_ranking_prefs.xml', 'ranking-welcome-v1.xml'}
 PROGRESS_PREFS = {'card_progress.xml', 'case_progress.xml', 'quiz_practice.xml'}
 
 
