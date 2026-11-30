@@ -4,4 +4,5 @@
 <full-backup-content>
     <exclude domain="sharedpref" path="pflege_examen_prefs.xml" />
     <exclude domain="sharedpref" path="pflege_examen_ranking_prefs.xml" />
+    <exclude domain="sharedpref" path="ranking-welcome-v1.xml" />
 </full-backup-content>

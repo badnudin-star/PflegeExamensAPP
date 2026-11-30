@@ -4,9 +4,11 @@
     <cloud-backup>
         <exclude domain="sharedpref" path="pflege_examen_prefs.xml" />
         <exclude domain="sharedpref" path="pflege_examen_ranking_prefs.xml" />
+        <exclude domain="sharedpref" path="ranking-welcome-v1.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="pflege_examen_prefs.xml" />
         <exclude domain="sharedpref" path="pflege_examen_ranking_prefs.xml" />
+        <exclude domain="sharedpref" path="ranking-welcome-v1.xml" />
     </device-transfer>
 </data-extraction-rules>
