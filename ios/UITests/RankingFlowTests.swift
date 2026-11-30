@@ -44,10 +44,9 @@ final class RankingFlowTests: XCTestCase {
         XCTAssertTrue(join.waitForExistence(timeout: 15))
         XCTAssertFalse(join.isEnabled)
         let name = app.textFields["ranking.welcome.name"]
-        name.tap(); name.typeText("Testperson")
-        app.navigationBars.firstMatch.tap()
+        name.tap(); name.typeText("Testperson\n")
         XCTAssertTrue(join.isEnabled)
-        join.tap()
+        show(join, in: app); join.tap()
         XCTAssertTrue(app.staticTexts["Willkommen abgeschlossen"].waitForExistence(timeout: 10))
     }
     func testSyntheticNoteOpensTextFirstAndPDFControls() {

@@ -94,8 +94,14 @@ final class NotePDFController: ObservableObject {
 }
 
 private final class BoundedPDFView: PDFView {
+    var initialPage: Int?
     override func layoutSubviews() {
         super.layoutSubviews()
+        if bounds.width > 0, bounds.height > 0, let index = initialPage,
+           let document = document, let page = document.page(at: index) {
+            initialPage = nil
+            go(to: page)
+        }
         let fit = scaleFactorForSizeToFit
         if fit.isFinite && fit > 0 {
             minScaleFactor = fit
@@ -114,11 +120,9 @@ struct PDFDocumentView: UIViewRepresentable {
         view.displayMode = .singlePageContinuous
         view.displayDirection = .vertical
         view.document = document
+        view.initialPage = (0..<document.pageCount).contains(initialPage) ? initialPage : 0
         controller.view = view
         context.coordinator.observe(view)
-        if initialPage > 0 {
-            DispatchQueue.main.async { controller.goTo(page: initialPage); controller.updatePage() }
-        }
         return view
     }
     func updateUIView(_ view: PDFView, context: Context) {

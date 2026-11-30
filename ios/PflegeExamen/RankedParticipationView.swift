@@ -164,12 +164,14 @@ struct RankingWelcomeView: View {
     @State private var name = ""
     @State private var sent = false
     @State private var message = ""
+    @FocusState private var nameFocused: Bool
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 16) {
+            ScrollView { VStack(alignment: .leading, spacing: 16) {
                 Text("Name für die Rangliste").font(.title2.bold())
                 Text("Freiwillig: Wähle ein Pseudonym ohne persönliche Angaben. Name und Quizpunkte können öffentlich sichtbar sein. Der Dienst verarbeitet Verbindungsdaten; bei Löschung bleibt eine Hash-Sperre und Daten können in Sicherungen oder Kopien verbleiben. Du kannst auch später teilnehmen.")
                 TextField("Pseudonym", text: $name).textFieldStyle(.roundedBorder)
+                    .focused($nameFocused).submitLabel(.done).onSubmit { nameFocused = false }
                     .autocorrectionDisabled().disabled(sent || model.busy).accessibilityIdentifier("ranking.welcome.name")
                 if !message.isEmpty { Text(message).font(.footnote) }
                 Button("Freiwillig teilnehmen") {
@@ -187,7 +189,7 @@ struct RankingWelcomeView: View {
                 }.buttonStyle(.borderedProminent).disabled(model.busy || !validRankingName(name))
                     .accessibilityIdentifier("ranking.welcome.join")
                 Button("Später") { onDone() }.disabled(model.busy).accessibilityIdentifier("ranking.welcome.skip")
-            }.frame(maxWidth: .infinity, alignment: .leading).padding()
+            }.frame(maxWidth: .infinity, alignment: .leading).padding() }
             .navigationBarTitleDisplayMode(.inline)
         }.interactiveDismissDisabled(true)
     }
