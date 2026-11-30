@@ -31,8 +31,10 @@ jobs:
         run: |
           python3 tools/learning_import/bundle_published.py --url https://pflegeexamen-content.badnudin.workers.dev/content
           cp app/src/main/assets/learning_content.json ios/PflegeExamen/learning_content.json
-          mkdir -p ios/PflegeExamen/note_pdfs
-          echo '{}' > ios/PflegeExamen/note_pdfs/manifest.json
+          cp -R app/src/debug/assets/private/note_pdfs ios/PflegeExamen/note_pdfs
+          cp app/src/debug/assets/private/note_headings.json ios/PflegeExamen/note_pdfs/note_headings.json
+          # Simulator-only, visible red marker for pixel-based zoom tests.
+          python3 ios/tools/make_synthetic_note_pdf.py ios/PflegeExamen/note_pdfs/Synthetisch.pdf
       - name: Katalog einlesen und ungültiges Schema ablehnen
         run: |
           set -o pipefail
@@ -119,6 +121,8 @@ jobs:
             --pattern PflegeExamen-vc21.apk --dir "$RUNNER_TEMP"
           "$RUNNER_TEMP/pdf-env/bin/python" ios/tools/bundle_public_apk_pdfs.py \
             "$RUNNER_TEMP/PflegeExamen-vc21.apk" ios/PflegeExamen/learning_content.json ios/PflegeExamen/note_pdfs
+          "$RUNNER_TEMP/pdf-env/bin/python" tools/learning_import/generate_note_headings.py generate \
+            ios/PflegeExamen/note_pdfs ios/PflegeExamen/note_pdfs/note_headings.json
       - name: Vorschau für iPhone-Geräte bauen (ohne Signatur)
         run: |
           set -o pipefail

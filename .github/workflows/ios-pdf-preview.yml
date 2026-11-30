@@ -44,6 +44,8 @@ jobs:
           unset GOOGLE_CREDS
           python tools/learning_import/bundle_note_pdfs.py
           cp -R app/src/main/assets/private/note_pdfs ios/PflegeExamen/note_pdfs
+          python tools/learning_import/generate_note_headings.py generate \
+            ios/PflegeExamen/note_pdfs ios/PflegeExamen/note_pdfs/note_headings.json
       - name: iPhone-IPA bauen und prüfen
         run: |
           set -o pipefail

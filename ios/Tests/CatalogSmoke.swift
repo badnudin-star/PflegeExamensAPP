@@ -208,5 +208,27 @@ struct CatalogSmoke {
         precondition(NotePDFLocator.locate(directory: pdfDirectory, source: "Lernzettel: Synthetisch.pdf", text: "Geänderter Text") == nil)
         precondition(NotePDFLocator.locate(directory: pdfDirectory, source: "Lernzettel: ../Synthetisch.pdf", text: "Synthetischer Lernzettel.") == nil)
         print("PDF-Zuordnung: übereinstimmenden Text, veralteten Text und Pfadschutz geprüft")
+        let headingDirectory = temporary.appendingPathComponent("headings")
+        try FileManager.default.createDirectory(at: headingDirectory, withIntermediateDirectories: true)
+        let headingFile = headingDirectory.appendingPathComponent("note_headings.json")
+        let rawText = "Erster Absatz\n\nEchte Überschrift\nEine kurze Zeile\nQuellen\n"
+        let digest = NotePDFLocator.textDigest(rawText)
+        func writeIndex(_ headings: [[String: Any]], digest: String) throws {
+            let data = try JSONSerialization.data(withJSONObject: ["Synthetisch.pdf": ["digest": digest, "headings": headings]])
+            try data.write(to: headingFile)
+        }
+        let validHeading: [String: Any] = ["line": 2, "page": 1, "text": "Echte Überschrift"]
+        try writeIndex([validHeading], digest: digest)
+        let headings = NoteHeadingIndex.load(directory: headingDirectory, source: "Lernzettel: Synthetisch.pdf", text: rawText)
+        precondition(headings.count == 1 && headings[0].page == 1)
+        let blocks = noteTextBlocks(rawText, headings: headings)
+        precondition(blocks.filter(\.heading).map(\.text) == ["Echte Überschrift"])
+        precondition(blocks.map(\.text).joined(separator: "\n") == rawText)
+        precondition(NoteHeadingIndex.load(directory: headingDirectory, source: "Lernzettel: Synthetisch.pdf", text: rawText + "x").isEmpty)
+        try writeIndex([["line": 3, "page": 0, "text": "Andere Zeile"]], digest: digest)
+        precondition(NoteHeadingIndex.load(directory: headingDirectory, source: "Lernzettel: Synthetisch.pdf", text: rawText).isEmpty)
+        try writeIndex([validHeading, validHeading], digest: digest)
+        precondition(NoteHeadingIndex.load(directory: headingDirectory, source: "Lernzettel: Synthetisch.pdf", text: rawText).isEmpty)
+        print("PDF-Überschriften: Digest, Zeilen, Duplikate und vollständigen Text geprüft")
     }
 }

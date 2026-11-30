@@ -4,35 +4,134 @@ import PDFKit
 struct NotePDFView: View {
     let source: String
     let text: String
+    let headings: [NoteHeading]
     @Environment(\.dismiss) private var dismiss
-    var document: PDFDocument? {
-        guard let directory = Bundle.main.url(forResource: "note_pdfs", withExtension: nil),
-              let url = NotePDFLocator.locate(directory: directory, source: source, text: text),
-              let pdf = PDFDocument(url: url), (1...100).contains(pdf.pageCount) else { return nil }
-        return pdf
+    @StateObject private var controller = NotePDFController()
+    private let document: PDFDocument?
+    init(source: String, text: String, headings: [NoteHeading]) {
+        self.source = source
+        self.text = text
+        self.headings = headings
+        if let directory = Bundle.main.url(forResource: "note_pdfs", withExtension: nil),
+           let url = NotePDFLocator.locate(directory: directory, source: source, text: text),
+           let pdf = PDFDocument(url: url), (1...100).contains(pdf.pageCount) {
+            self.document = pdf
+        } else { self.document = nil }
     }
     var body: some View {
         NavigationStack {
             Group {
-                if let pdf = document { PDFDocumentView(document: pdf) }
-                else { Text("Das passende Original-PDF ist in dieser App-Version nicht verfügbar. Der Text bleibt weiterhin lesbar.").padding() }
+                if let pdf = document {
+                    VStack(spacing: 4) {
+                        PDFDocumentView(document: pdf, controller: controller)
+                            .accessibilityIdentifier("pdf.document")
+                        Text("Seite \(controller.pageNumber) / \(pdf.pageCount)")
+                            .font(.caption).accessibilityIdentifier("pdf.page")
+                        HStack {
+                            Text("Zoom")
+                            Slider(value: Binding(get: { controller.zoom }, set: { controller.setZoom($0) }), in: 1...3)
+                                .accessibilityIdentifier("pdf.zoom")
+                            Text("\(Int((controller.zoom * 100).rounded())) %").monospacedDigit()
+                                .accessibilityIdentifier("pdf.zoom.value")
+                        }.padding(.horizontal)
+                    }
+                } else { Text("Das passende Original-PDF ist in dieser App-Version nicht verfügbar. Der Text bleibt weiterhin lesbar.").padding() }
             }
             .navigationTitle("Original-Lernzettel").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Schließen") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    if document != nil && !headings.isEmpty {
+                        Menu("Überschriften") {
+                            ForEach(headings) { heading in
+                                Button("\(heading.text) – Seite \(heading.page + 1)") { controller.goTo(page: heading.page) }
+                            }
+                        }.accessibilityIdentifier("pdf.headings")
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) { Button("Schließen") { dismiss() } }
+            }
         }
     }
 }
+
+/// The slider and PDFKit's native pinch gesture both act on the PDFView's real scale.
+@MainActor
+final class NotePDFController: ObservableObject {
+    @Published private(set) var zoom: Double = 1
+    @Published private(set) var pageNumber: Int = 1
+    weak var view: PDFView?
+    func updatePage() {
+        guard let view = view, let document = view.document, let page = view.currentPage else { return }
+        let index = document.index(for: page)
+        guard (0..<document.pageCount).contains(index) else { return }
+        let number = index + 1
+        if pageNumber != number { pageNumber = number }
+    }
+    func setZoom(_ value: Double) {
+        guard let view = view else { return }
+        let fit = view.scaleFactorForSizeToFit
+        guard fit.isFinite, fit > 0 else { return }
+        view.autoScales = false
+        view.minScaleFactor = fit
+        view.maxScaleFactor = fit * 3
+        view.scaleFactor = fit * CGFloat(min(3, max(1, value)))
+        updateZoom()
+    }
+    func updateZoom() {
+        guard let view = view else { return }
+        let fit = view.scaleFactorForSizeToFit
+        guard fit.isFinite, fit > 0, view.scaleFactor.isFinite else { return }
+        let next = min(3, max(1, Double(view.scaleFactor / fit)))
+        if abs(zoom - next) > 0.001 { zoom = next }
+    }
+    func goTo(page: Int) {
+        guard let view = view, let document = view.document,
+              page >= 0, page < document.pageCount, let destination = document.page(at: page) else { return }
+        view.go(to: destination)
+    }
+}
+
+private final class BoundedPDFView: PDFView {
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let fit = scaleFactorForSizeToFit
+        if fit.isFinite && fit > 0 {
+            minScaleFactor = fit
+            maxScaleFactor = fit * 3
+        }
+    }
+}
+
 struct PDFDocumentView: UIViewRepresentable {
     let document: PDFDocument
+    @ObservedObject var controller: NotePDFController
     func makeUIView(context: Context) -> PDFView {
-        let view = PDFView()
+        let view = BoundedPDFView()
         view.autoScales = true
         view.displayMode = .singlePageContinuous
         view.displayDirection = .vertical
         view.document = document
+        controller.view = view
+        context.coordinator.observe(view)
         return view
     }
     func updateUIView(_ view: PDFView, context: Context) {
-        if view.document !== document { view.document = document }
+        if view.document?.documentURL != document.documentURL { view.document = document }
+        controller.view = view
+    }
+    func makeCoordinator() -> Coordinator { Coordinator(controller: controller) }
+    final class Coordinator {
+        let controller: NotePDFController
+        var observers: [NSObjectProtocol] = []
+        init(controller: NotePDFController) { self.controller = controller }
+        func observe(_ view: PDFView) {
+            observers.append(NotificationCenter.default.addObserver(forName: .PDFViewScaleChanged, object: view, queue: .main) { [weak controller] _ in
+                DispatchQueue.main.async { controller?.updateZoom() }
+            })
+            observers.append(NotificationCenter.default.addObserver(forName: .PDFViewPageChanged, object: view, queue: .main) { [weak controller] _ in
+                DispatchQueue.main.async { controller?.updatePage() }
+            })
+        }
+        deinit { for observer in observers { NotificationCenter.default.removeObserver(observer) } }
     }
 }
