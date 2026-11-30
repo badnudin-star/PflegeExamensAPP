@@ -101,12 +101,16 @@ struct NotesView: View {
         }
     }
 }
+private struct NotePDFDestination: Identifiable {
+    let page: Int
+    var id: Int { page }
+}
+
 struct NoteView: View {
     let note: Note
     @EnvironmentObject private var progress: ProgressStore
     @State private var simple: Bool
-    @State private var showPDF = false
-    @State private var pdfStartPage = 0
+    @State private var pdfDestination: NotePDFDestination?
     @State private var headings: [NoteHeading] = []
     @State private var pageEnds: [Int] = []
     private var currentText: String { simple ? note.short : note.detailed }
@@ -126,7 +130,7 @@ struct NoteView: View {
                         progress.toggleRead(note.topic)
                     }.buttonStyle(.bordered)
                     if NotePDFLocator.fileName(currentSource) != nil {
-                        Button("Original-PDF anzeigen") { pdfStartPage = 0; showPDF = true }.buttonStyle(.bordered)
+                        Button("Original-PDF anzeigen") { pdfDestination = NotePDFDestination(page: 0) }.buttonStyle(.bordered)
                     }
                     if !headings.isEmpty {
                         Menu("Überschriften") {
@@ -144,7 +148,7 @@ struct NoteView: View {
                                 .textSelection(.enabled).id(block.id)
                             ForEach(pages[block.id] ?? [], id: \.self) { page in
                                 InlinePDFPage(source: currentSource, text: currentText, page: page) {
-                                    pdfStartPage = page; showPDF = true
+                                    pdfDestination = NotePDFDestination(page: page)
                                 }
                             }
                         }
@@ -162,8 +166,8 @@ struct NoteView: View {
             }.value
             if !Task.isCancelled { headings = loaded?.headings ?? []; pageEnds = loaded?.pageEnds ?? [] }
         }
-        .sheet(isPresented: $showPDF) {
-            NotePDFView(source: currentSource, text: currentText, headings: headings, initialPage: pdfStartPage)
+        .sheet(item: $pdfDestination) { destination in
+            NotePDFView(source: currentSource, text: currentText, headings: headings, initialPage: destination.page)
         }
     }
 }

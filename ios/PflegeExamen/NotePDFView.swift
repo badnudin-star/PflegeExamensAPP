@@ -100,7 +100,8 @@ private final class BoundedPDFView: PDFView {
         if bounds.width > 0, bounds.height > 0, let index = initialPage,
            let document = document, let page = document.page(at: index) {
             initialPage = nil
-            go(to: page)
+            // PDFKit may reset its scroll position during its first layout.
+            DispatchQueue.main.async { [weak self] in self?.go(to: page) }
         }
         let fit = scaleFactorForSizeToFit
         if fit.isFinite && fit > 0 {
