@@ -36,7 +36,7 @@ class VerifyIpaTests(unittest.TestCase):
     def test_simulator_only_entry_point_cannot_ship(self):
         with tempfile.TemporaryDirectory() as d:
             ipa = Path(d) / 'app.ipa'
-            for marker in (b'-synthetic-ranking-ui', b'-synthetic-note-ui'):
+            for marker in (b'-synthetic-ranking-ui', b'-synthetic-note-ui', b'-synthetic-welcome-ui'):
                 self.make(ipa, executable_suffix=marker)
                 with self.assertRaises(ValueError): verify(ipa)
 

@@ -48,9 +48,9 @@ internal interface RankedParticipationService {
 }
 
 @Composable
-internal fun RankedParticipation(url: String, back: () -> Unit) {
+internal fun rememberRankedParticipationService(url: String): RankedParticipationService {
     val context = LocalContext.current
-    val service = remember(url, context.applicationContext) {
+    return remember(url, context.applicationContext) {
         val vault = AndroidRankingTokenVault.create(context)
         val pending = AndroidPendingQuizAttempt.create(context)
         val gate = AndroidRankingOperationGate.get(context)
@@ -74,7 +74,11 @@ internal fun RankedParticipation(url: String, back: () -> Unit) {
             override suspend fun restoreRecovery(code: String) = recovery.restore(code)
         }
     }
-    RankedParticipationScreen(service, back)
+}
+
+@Composable
+internal fun RankedParticipation(url: String, back: () -> Unit) {
+    RankedParticipationScreen(rememberRankedParticipationService(url), back)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

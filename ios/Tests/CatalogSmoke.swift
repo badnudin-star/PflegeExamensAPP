@@ -213,17 +213,22 @@ struct CatalogSmoke {
         let headingFile = headingDirectory.appendingPathComponent("note_headings.json")
         let rawText = "Erster Absatz\n\nEchte Überschrift\nEine kurze Zeile\nQuellen\n"
         let digest = NotePDFLocator.textDigest(rawText)
-        func writeIndex(_ headings: [[String: Any]], digest: String) throws {
-            let data = try JSONSerialization.data(withJSONObject: ["Synthetisch.pdf": ["digest": digest, "headings": headings]])
+        func writeIndex(_ headings: [[String: Any]], digest: String, pages: [Int] = []) throws {
+            let data = try JSONSerialization.data(withJSONObject: ["Synthetisch.pdf": ["digest": digest, "headings": headings, "pageEnds": pages]])
             try data.write(to: headingFile)
         }
         let validHeading: [String: Any] = ["line": 2, "page": 1, "text": "Echte Überschrift"]
-        try writeIndex([validHeading], digest: digest)
-        let headings = NoteHeadingIndex.load(directory: headingDirectory, source: "Lernzettel: Synthetisch.pdf", text: rawText)
+        try writeIndex([validHeading], digest: digest, pages: [2, 2, 5])
+        let layout = NoteHeadingIndex.loadLayout(directory: headingDirectory, source: "Lernzettel: Synthetisch.pdf", text: rawText)!
+        let headings = layout.headings
         precondition(headings.count == 1 && headings[0].page == 1)
-        let blocks = noteTextBlocks(rawText, headings: headings)
+        let blocks = noteTextBlocks(rawText, headings: headings, pageEnds: layout.pageEnds ?? [])
         precondition(blocks.filter(\.heading).map(\.text) == ["Echte Überschrift"])
         precondition(blocks.map(\.text).joined(separator: "\n") == rawText)
+        let placements = notePagesAfterBlocks(blocks, pageEnds: layout.pageEnds ?? [])
+        precondition(placements[2] == [0, 1] && placements[3] == [2])
+        try writeIndex([validHeading], digest: digest, pages: [4, 3])
+        precondition(NoteHeadingIndex.loadLayout(directory: headingDirectory, source: "Lernzettel: Synthetisch.pdf", text: rawText) == nil)
         precondition(NoteHeadingIndex.load(directory: headingDirectory, source: "Lernzettel: Synthetisch.pdf", text: rawText + "x").isEmpty)
         try writeIndex([["line": 3, "page": 0, "text": "Andere Zeile"]], digest: digest)
         precondition(NoteHeadingIndex.load(directory: headingDirectory, source: "Lernzettel: Synthetisch.pdf", text: rawText).isEmpty)

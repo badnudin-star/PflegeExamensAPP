@@ -7,6 +7,8 @@ struct PflegeExamenApp: App {
             #if RANKING_UI_TEST
             if ProcessInfo.processInfo.arguments.contains("-synthetic-ranking-ui") {
                 NavigationStack { RankedParticipationView(model: SyntheticRankingUI.model()) }
+            } else if ProcessInfo.processInfo.arguments.contains("-synthetic-welcome-ui") {
+                SyntheticWelcomeUI()
             } else if ProcessInfo.processInfo.arguments.contains("-synthetic-note-ui") {
                 NavigationStack {
                     NoteView(note: Note(topic: "Testlernzettel", short: "Synthetischer Lernzettel.", balanced: "Synthetischer Lernzettel.", detailed: "Synthetischer Lernzettel.", sources: ["Lernzettel: Synthetisch.pdf", "Lernzettel: Synthetisch.pdf"]))
@@ -23,6 +25,11 @@ struct RootView: View {
     @StateObject private var store = CatalogStore(bundleURL: Bundle.main.url(forResource: "learning_content", withExtension: "json"))
     @StateObject private var progress = ProgressStore()
     @Environment(\.scenePhase) private var scenePhase
+    #if ENABLE_IOS_RANKED_PREVIEW
+    @StateObject private var welcomeModel = RankedFeature.model()
+    @AppStorage("ranking.welcome.handled.v1") private var welcomeHandled = false
+    @State private var showWelcome = false
+    #endif
     var body: some View {
         Group {
             if let catalog = store.snapshot?.catalog {
@@ -43,6 +50,17 @@ struct RootView: View {
                 do { try await Task.sleep(nanoseconds: 60_000_000_000) } catch { break }
             }
         }
+        #if ENABLE_IOS_RANKED_PREVIEW
+        .task {
+            if !welcomeHandled {
+                await welcomeModel.checkAccount()
+                if welcomeModel.accountState == .some(.notPrepared) { showWelcome = true }
+            }
+        }
+        .sheet(isPresented: $showWelcome) {
+            RankingWelcomeView(model: welcomeModel) { welcomeHandled = true; showWelcome = false }
+        }
+        #endif
     }
 }
 
@@ -54,7 +72,7 @@ struct NotesView: View {
         NavigationStack {
             List {
                 Section {
-                    Text("iOS-Vorschau: Original-PDFs müssen zum aktuellen Text passen; die Rangliste ist nur lesbar.")
+                    Text("iOS-Vorschau: Original-PDFs müssen zum aktuellen Text passen. Die Rangliste ist freiwillig.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 Section("Themen") {
@@ -88,7 +106,9 @@ struct NoteView: View {
     @EnvironmentObject private var progress: ProgressStore
     @State private var simple: Bool
     @State private var showPDF = false
+    @State private var pdfStartPage = 0
     @State private var headings: [NoteHeading] = []
+    @State private var pageEnds: [Int] = []
     private var currentText: String { simple ? note.short : note.detailed }
     private var currentSource: String { note.sources.indices.contains(simple ? 1 : 0) ? note.sources[simple ? 1 : 0] : "" }
     init(note: Note, initiallySimple: Bool = false) {
@@ -98,7 +118,7 @@ struct NoteView: View {
     var body: some View {
         ScrollViewReader { scroll in
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                LazyVStack(alignment: .leading, spacing: 16) {
                     Picker("Version", selection: $simple) {
                         Text("Neu").tag(false); Text("Einfach").tag(true)
                     }.pickerStyle(.segmented)
@@ -106,7 +126,7 @@ struct NoteView: View {
                         progress.toggleRead(note.topic)
                     }.buttonStyle(.bordered)
                     if NotePDFLocator.fileName(currentSource) != nil {
-                        Button("Original-PDF anzeigen") { showPDF = true }.buttonStyle(.bordered)
+                        Button("Original-PDF anzeigen") { pdfStartPage = 0; showPDF = true }.buttonStyle(.bordered)
                     }
                     if !headings.isEmpty {
                         Menu("Überschriften") {
@@ -115,26 +135,35 @@ struct NoteView: View {
                             }
                         }.accessibilityIdentifier("note.headings")
                     }
-                    Text("Textansicht: Tabellen, Bilder und Layout können abweichen. Für die Originaldarstellung das PDF öffnen.").font(.footnote)
-                    ForEach(noteTextBlocks(currentText, headings: headings)) { block in
-                        Text(block.text).font(block.heading ? .headline : .body)
-                            .textSelection(.enabled).id(block.id)
+                    Text(pageEnds.isEmpty ? "Textansicht: Tabellen, Bilder und Layout können abweichen. Für die Originaldarstellung das PDF öffnen." : "Nach jedem Textabschnitt erscheint die zugehörige Originalseite mit Tabellen und Bildern. Zum Vergrößern antippen.").font(.footnote)
+                    let blocks = noteTextBlocks(currentText, headings: headings, pageEnds: pageEnds)
+                    let pages = notePagesAfterBlocks(blocks, pageEnds: pageEnds)
+                    ForEach(blocks) { block in
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(block.text).font(block.heading ? .headline : .body)
+                                .textSelection(.enabled).id(block.id)
+                            ForEach(pages[block.id] ?? [], id: \.self) { page in
+                                InlinePDFPage(source: currentSource, text: currentText, page: page) {
+                                    pdfStartPage = page; showPDF = true
+                                }
+                            }
+                        }
                     }
                     SourcesView(sources: note.sources)
                 }.frame(maxWidth: .infinity, alignment: .leading).padding()
             }
         }.navigationTitle(note.topic).navigationBarTitleDisplayMode(.inline)
         .task(id: currentSource + "\u{0}" + currentText) {
-            headings = []
+            headings = []; pageEnds = []
             guard let directory = Bundle.main.url(forResource: "note_pdfs", withExtension: nil) else { return }
             let source = currentSource, text = currentText
             let loaded = await Task.detached(priority: .userInitiated) {
-                NoteHeadingIndex.load(directory: directory, source: source, text: text)
+                NoteHeadingIndex.loadLayout(directory: directory, source: source, text: text)
             }.value
-            if !Task.isCancelled { headings = loaded }
+            if !Task.isCancelled { headings = loaded?.headings ?? []; pageEnds = loaded?.pageEnds ?? [] }
         }
         .sheet(isPresented: $showPDF) {
-            NotePDFView(source: currentSource, text: currentText, headings: headings)
+            NotePDFView(source: currentSource, text: currentText, headings: headings, initialPage: pdfStartPage)
         }
     }
 }
@@ -523,7 +552,7 @@ struct SettingsView: View {
                     Text("Markierungen bleiben auf diesem Gerät. Beim Löschen der App können sie verloren gehen; es gibt keine Synchronisierung mit Android.").font(.footnote).foregroundStyle(.secondary)
                 }
                 Section("Vorschau") {
-                    Text("Original-PDFs müssen zum aktuellen Text passen; keine Ranglistenteilnahme oder vollständige Android-Funktionsgleichheit. Nicht als Ersatz für fachlich geprüfte Unterrichtsmaterialien verwenden.").font(.footnote)
+                    Text("Original-PDFs müssen zum aktuellen Text passen. Die iOS-Version ist eine Testvorschau und noch nicht vollständig mit Android gleichwertig. Nicht als Ersatz für fachlich geprüfte Unterrichtsmaterialien verwenden.").font(.footnote)
                 }
             }.navigationTitle("Mehr")
         }
@@ -537,7 +566,7 @@ struct RankingView: View {
             Section {
                 Text("Öffentliche Spaßrangliste. Keine fälschungssichere Wertung; die Anzeige überträgt deine IP-Adresse an den Server.").font(.footnote)
                 #if ENABLE_IOS_RANKED_PREVIEW
-                NavigationLink("Wertungsquiz (interner Test)") { RankedParticipationView(model: RankedFeature.model()) }
+                NavigationLink("Am Wertungsquiz teilnehmen (Test)") { RankedParticipationView(model: RankedFeature.model()) }
                 #endif
                 Button(store.loading ? "Lädt …" : "Rangliste laden") { store.load() }.disabled(store.loading)
                 if store.error { Text("Rangliste nicht verfügbar. Bitte später erneut versuchen.").foregroundStyle(.secondary) }

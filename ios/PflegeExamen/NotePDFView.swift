@@ -5,13 +5,15 @@ struct NotePDFView: View {
     let source: String
     let text: String
     let headings: [NoteHeading]
+    let initialPage: Int
     @Environment(\.dismiss) private var dismiss
     @StateObject private var controller = NotePDFController()
     private let document: PDFDocument?
-    init(source: String, text: String, headings: [NoteHeading]) {
+    init(source: String, text: String, headings: [NoteHeading], initialPage: Int = 0) {
         self.source = source
         self.text = text
         self.headings = headings
+        self.initialPage = initialPage
         if let directory = Bundle.main.url(forResource: "note_pdfs", withExtension: nil),
            let url = NotePDFLocator.locate(directory: directory, source: source, text: text),
            let pdf = PDFDocument(url: url), (1...100).contains(pdf.pageCount) {
@@ -23,7 +25,7 @@ struct NotePDFView: View {
             Group {
                 if let pdf = document {
                     VStack(spacing: 4) {
-                        PDFDocumentView(document: pdf, controller: controller)
+                        PDFDocumentView(document: pdf, controller: controller, initialPage: initialPage)
                             .accessibilityIdentifier("pdf.document")
                         Text("Seite \(controller.pageNumber) / \(pdf.pageCount)")
                             .font(.caption).accessibilityIdentifier("pdf.page")
@@ -105,6 +107,7 @@ private final class BoundedPDFView: PDFView {
 struct PDFDocumentView: UIViewRepresentable {
     let document: PDFDocument
     @ObservedObject var controller: NotePDFController
+    let initialPage: Int
     func makeUIView(context: Context) -> PDFView {
         let view = BoundedPDFView()
         view.autoScales = true
@@ -113,6 +116,9 @@ struct PDFDocumentView: UIViewRepresentable {
         view.document = document
         controller.view = view
         context.coordinator.observe(view)
+        if initialPage > 0 {
+            DispatchQueue.main.async { controller.goTo(page: initialPage); controller.updatePage() }
+        }
         return view
     }
     func updateUIView(_ view: PDFView, context: Context) {
@@ -133,5 +139,41 @@ struct PDFDocumentView: UIViewRepresentable {
             })
         }
         deinit { for observer in observers { NotificationCenter.default.removeObserver(observer) } }
+    }
+}
+
+/// A digest-matched original page remains visible alongside searchable text.
+struct InlinePDFPage: View {
+    let source: String
+    let text: String
+    let page: Int
+    let open: () -> Void
+    @State private var image: UIImage?
+    @State private var unavailable = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Originalseite \(page + 1) · Tabellen, Bilder und Layout").font(.caption.bold())
+            if let image = image {
+                Button(action: open) {
+                    Image(uiImage: image).resizable().scaledToFit()
+                }.buttonStyle(.plain).accessibilityLabel("Originalseite \(page + 1); antippen zum Vergrößern")
+                    .accessibilityIdentifier("note.inlinePage.\(page)")
+            } else if unavailable {
+                Text("Originalseite nicht verfügbar. Tabellen und Bilder können hier fehlen.").font(.caption)
+            } else { ProgressView("Originalseite wird geladen …") }
+        }.task(id: source + "\u{0}" + text + "\u{0}\(page)") {
+            image = nil; unavailable = false
+            guard let directory = Bundle.main.url(forResource: "note_pdfs", withExtension: nil) else { unavailable = true; return }
+            let result: UIImage? = await Task.detached(priority: .userInitiated) {
+                guard let url = NotePDFLocator.locate(directory: directory, source: source, text: text),
+                      let document = PDFDocument(url: url), (1...100).contains(document.pageCount),
+                      (0..<document.pageCount).contains(page), let pdfPage = document.page(at: page) else { return nil }
+                let bounds = pdfPage.bounds(for: .mediaBox)
+                guard bounds.width > 0, bounds.height > 0 else { return nil }
+                let scale = min(720 / bounds.width, 1200 / bounds.height)
+                return pdfPage.thumbnail(of: CGSize(width: bounds.width * scale, height: bounds.height * scale), for: .mediaBox)
+            }.value
+            if !Task.isCancelled { image = result; unavailable = result == nil }
+        }
     }
 }

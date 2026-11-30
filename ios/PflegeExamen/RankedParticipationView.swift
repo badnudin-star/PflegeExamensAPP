@@ -156,3 +156,39 @@ struct RankedParticipationView: View {
         }
     }
 }
+
+/// Only the explicit confirmation sends a pseudonym; the user can skip entirely.
+struct RankingWelcomeView: View {
+    @ObservedObject var model: RankedParticipationModel
+    let onDone: () -> Void
+    @State private var name = ""
+    @State private var sent = false
+    @State private var message = ""
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Name für die Rangliste").font(.title2.bold())
+                Text("Freiwillig: Wähle ein Pseudonym ohne persönliche Angaben. Name und Quizpunkte können öffentlich sichtbar sein. Der Dienst verarbeitet Verbindungsdaten; bei Löschung bleibt eine Hash-Sperre und Daten können in Sicherungen oder Kopien verbleiben. Du kannst auch später teilnehmen.")
+                TextField("Pseudonym", text: $name).textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled().disabled(sent || model.busy).accessibilityIdentifier("ranking.welcome.name")
+                if !message.isEmpty { Text(message).font(.footnote) }
+                Button("Freiwillig teilnehmen") {
+                    sent = true; message = ""
+                    Task {
+                        await model.register(name)
+                        switch model.accountState {
+                        case .some(.registered(_)): onDone()
+                        case .some(.invalidName): sent = false; message = "Pseudonym ungültig."
+                        case .some(.nameConflict): message = "Der Zugang ist bereits mit einem anderen Namen verbunden. Bitte Kontostatus prüfen."
+                        case .some(.deletionPending): message = "Eine Kontolöschung ist offen. Bitte zuerst im Ranglistenbereich prüfen."
+                        default: message = "Anmeldung nicht sicher bestätigt. Falls du erneut versuchst, denselben Namen verwenden oder den Status im Ranglistenbereich prüfen."
+                        }
+                    }
+                }.buttonStyle(.borderedProminent).disabled(model.busy || !validRankingName(name))
+                    .accessibilityIdentifier("ranking.welcome.join")
+                Button("Später") { onDone() }.disabled(model.busy).accessibilityIdentifier("ranking.welcome.skip")
+            }.frame(maxWidth: .infinity, alignment: .leading).padding()
+            .navigationBarTitleDisplayMode(.inline)
+        }.interactiveDismissDisabled(true)
+    }
+}

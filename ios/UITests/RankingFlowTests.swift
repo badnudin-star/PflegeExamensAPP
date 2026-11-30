@@ -35,6 +35,21 @@ final class RankingFlowTests: XCTestCase {
         XCTAssertTrue(confirmDelete.waitForExistence(timeout: 5)); confirmDelete.tap()
         XCTAssertTrue(app.staticTexts["Die Löschung wurde bestätigt und der lokale Zugang entfernt."].waitForExistence(timeout: 10))
     }
+    func testSyntheticRankingWelcomeRequiresExplicitChoice() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-synthetic-welcome-ui"]
+        app.launch()
+        let join = app.buttons["ranking.welcome.join"]
+        XCTAssertTrue(join.waitForExistence(timeout: 15))
+        XCTAssertFalse(join.isEnabled)
+        let name = app.textFields["ranking.welcome.name"]
+        name.tap(); name.typeText("Testperson")
+        app.navigationBars.firstMatch.tap()
+        XCTAssertTrue(join.isEnabled)
+        join.tap()
+        XCTAssertTrue(app.staticTexts["Willkommen abgeschlossen"].waitForExistence(timeout: 10))
+    }
     func testSyntheticNoteOpensTextFirstAndPDFControls() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -74,6 +89,19 @@ final class RankingFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Seite 2 / 2"].waitForExistence(timeout: 5))
         app.buttons["Schließen"].tap()
         XCTAssertTrue(app.buttons["Original-PDF anzeigen"].waitForExistence(timeout: 5))
+    }
+    func testOriginalPageIsInlineAndOpensAtItsPage() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-synthetic-note-ui"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Original-PDF anzeigen"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.navigationBars["Original-Lernzettel"].exists)
+        let page = app.buttons["note.inlinePage.1"]
+        show(page, in: app)
+        XCTAssertTrue(page.waitForExistence(timeout: 10))
+        page.tap()
+        XCTAssertTrue(app.staticTexts["Seite 2 / 2"].waitForExistence(timeout: 10))
     }
     private func redPixels(_ image: UIImage) -> Int {
         guard let cgImage = image.cgImage else { return 0 }

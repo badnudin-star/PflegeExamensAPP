@@ -6,6 +6,8 @@ import android.graphics.Color as AndroidColor
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.*
@@ -46,23 +48,27 @@ internal fun noteTextDigest(body: String): String = MessageDigest.getInstance("S
 @Serializable
 internal data class PdfHeading(val line: Int, val page: Int, val text: String)
 @Serializable
-private data class PdfHeadingIndex(val digest: String, val headings: List<PdfHeading>)
+internal data class PdfHeadingIndex(val digest: String, val headings: List<PdfHeading>, val pageEnds: List<Int> = emptyList())
 
-/** Font-derived headings only apply to the exact text used to build the index. */
-internal fun loadNoteHeadings(context: Context, source: String?, body: String): List<PdfHeading> {
+/** Index data only applies to the exact text used to build it. Invalid data is ignored. */
+internal fun loadNoteIndex(context: Context, source: String?, body: String): PdfHeadingIndex? {
     return try {
-        val name = source?.let(::notePdfName) ?: return emptyList()
+        val name = source?.let(::notePdfName) ?: return null
         val data = context.assets.open("private/note_headings.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
-        val index = Json.decodeFromString<Map<String, PdfHeadingIndex>>(data)[name] ?: return emptyList()
-        if (index.digest != noteTextDigest(body)) return emptyList()
+        val index = Json.decodeFromString<Map<String, PdfHeadingIndex>>(data)[name] ?: return null
+        if (index.digest != noteTextDigest(body)) return null
         val lines = body.split('\n')
         val headings = index.headings
         if (headings.size > 1000 || headings.map { it.line }.distinct().size != headings.size ||
             headings.zipWithNext().any { (a, b) -> a.line >= b.line } ||
-            headings.any { it.page !in 0..99 || it.text.isBlank() || lines.getOrNull(it.line)?.trim() != it.text }) return emptyList()
-        headings
-    } catch (_: Exception) { emptyList() }
+            headings.any { it.page !in 0..99 || it.text.isBlank() || lines.getOrNull(it.line)?.trim() != it.text } ||
+            index.pageEnds.size > 100 || index.pageEnds.any { it !in lines.indices } ||
+            index.pageEnds.zipWithNext().any { (a, b) -> a > b }) return null
+        index
+    } catch (_: Exception) { null }
 }
+internal fun loadNoteHeadings(context: Context, source: String?, body: String): List<PdfHeading> =
+    loadNoteIndex(context, source, body)?.headings.orEmpty()
 
 private sealed interface PdfPageResult {
     data object Loading : PdfPageResult
@@ -71,7 +77,7 @@ private sealed interface PdfPageResult {
 }
 
 /** Only show a PDF if it is the exact source of the text currently on screen. */
-private fun renderPage(context: Context, source: String, body: String, index: Int): PdfPageResult {
+private fun renderPage(context: Context, source: String, body: String, index: Int, maxWidth: Int = 1200, maxHeight: Int = 2000): PdfPageResult {
     val name = notePdfName(source) ?: return PdfPageResult.Unavailable
     val manifest = context.assets.open("$PDF_DIR/manifest.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
     val digest = Json.parseToJsonElement(manifest).jsonObject[name]?.jsonPrimitive?.content
@@ -84,7 +90,7 @@ private fun renderPage(context: Context, source: String, body: String, index: In
                 if (renderer.pageCount !in 1..100 || index !in 0 until renderer.pageCount) return PdfPageResult.Unavailable
                 renderer.openPage(index).use { page ->
                     if (page.width <= 0 || page.height <= 0) return PdfPageResult.Unavailable
-                    val scale = minOf(1200.0 / page.width, 2000.0 / page.height)
+                    val scale = minOf(maxWidth.toDouble() / page.width, maxHeight.toDouble() / page.height)
                     val width = (page.width * scale).toInt().coerceAtLeast(1)
                     val height = (page.height * scale).toInt().coerceAtLeast(1)
                     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -99,11 +105,32 @@ private fun renderPage(context: Context, source: String, body: String, index: In
     }
 }
 
+@Composable
+internal fun InlinePdfPage(source: String, body: String, page: Int, open: () -> Unit) {
+    val context = LocalContext.current.applicationContext
+    val result by produceState<PdfPageResult>(PdfPageResult.Loading, source, body, page) {
+        value = withContext(Dispatchers.IO) {
+            try { renderPage(context, source, body, page, maxWidth = 720, maxHeight = 1200) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { PdfPageResult.Unavailable }
+        }
+    }
+    when (val rendered = result) {
+        PdfPageResult.Loading -> Text("Originalseite ${page + 1} wird geladen …", style = MaterialTheme.typography.bodySmall)
+        PdfPageResult.Unavailable -> Text("Originalseite ${page + 1} ist nicht verfügbar. Tabellen und Bilder können hier fehlen.", style = MaterialTheme.typography.bodySmall)
+        is PdfPageResult.Page -> Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+            Text("Originalseite ${page + 1} · Tabellen, Bilder und Layout", style = MaterialTheme.typography.labelLarge)
+            Image(bitmap = rendered.bitmap.asImageBitmap(), contentDescription = "Originalseite ${page + 1}; antippen zum Vergrößern",
+                modifier = Modifier.fillMaxWidth().testTag("inlinePdfPage-$page").clickable(onClick = open))
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun NotePdfDialog(source: String, body: String, headings: List<PdfHeading>, dismiss: () -> Unit) {
+internal fun NotePdfDialog(source: String, body: String, headings: List<PdfHeading>, initialPage: Int = 0, dismiss: () -> Unit) {
     val context = LocalContext.current.applicationContext
-    var index by rememberSaveable(source, body) { mutableIntStateOf(0) }
+    var index by rememberSaveable(source, body, initialPage) { mutableIntStateOf(initialPage.coerceIn(0, 99)) }
     var zoom by rememberSaveable(source, body) { mutableFloatStateOf(1f) }
     var showHeadings by rememberSaveable(source, body) { mutableStateOf(false) }
     var scrollReset by remember(source, body) { mutableIntStateOf(0) }
