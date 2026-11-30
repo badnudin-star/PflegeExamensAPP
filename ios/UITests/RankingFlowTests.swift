@@ -63,8 +63,14 @@ final class RankingFlowTests: XCTestCase {
         document.pinch(withScale: 2, velocity: 1)
         let pinchedPixels = redPixels(app.screenshot().image)
         XCTAssertGreaterThan(pinchedPixels, resetPixels * 3 / 2, "Pinch must enlarge actual PDF pixels")
-        app.buttons["pdf.headings"].tap()
-        app.buttons["Synthetischer Lernzettel. – Seite 2"].tap()
+        let headings = app.buttons["pdf.headings"]
+        XCTAssertTrue(headings.waitForExistence(timeout: 5))
+        // PDFKit's accessibility scroll-to-visible can fail for navigation-bar
+        // buttons after zoom; tap their on-screen position as a user would.
+        headings.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let heading = app.buttons["Synthetischer Lernzettel. – Seite 2"]
+        XCTAssertTrue(heading.waitForExistence(timeout: 5), "PDF heading menu must open")
+        heading.tap()
         XCTAssertTrue(app.staticTexts["Seite 2 / 2"].waitForExistence(timeout: 5))
         app.buttons["Schließen"].tap()
         XCTAssertTrue(app.buttons["Original-PDF anzeigen"].waitForExistence(timeout: 5))
