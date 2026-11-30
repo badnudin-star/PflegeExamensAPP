@@ -33,6 +33,8 @@ jobs:
           cp app/src/main/assets/learning_content.json ios/PflegeExamen/learning_content.json
           cp -R app/src/debug/assets/private/note_pdfs ios/PflegeExamen/note_pdfs
           cp app/src/debug/assets/private/note_headings.json ios/PflegeExamen/note_pdfs/note_headings.json
+          # Simulator-only, visible red marker for pixel-based zoom tests.
+          python3 ios/tools/make_synthetic_note_pdf.py ios/PflegeExamen/note_pdfs/Synthetisch.pdf
       - name: Katalog einlesen und ungültiges Schema ablehnen
         run: |
           set -o pipefail
