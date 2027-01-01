@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="de" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f6fafa" />
+    <meta
+      name="description"
+      content="Pflege-Examen 2027: Lernzettel, Karteikarten, Fallbeispiele und Quiz im Browser. Inhalte aus demselben Veröffentlichungskanal wie die App."
+    />
+    <title>Pflege-Examen · Lernzettel, Karten und Fälle</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="assets/styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Zum Inhalt springen</a>
+    <div class="app">
+      <aside class="sidebar" aria-label="Hauptnavigation">
+        <div class="brand">
+          <div class="brand__mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 20.5s-7.5-4.4-7.5-10A4.5 4.5 0 0 1 12 7.4a4.5 4.5 0 0 1 7.5 3.1c0 5.6-7.5 10-7.5 10z" />
+              <path d="M12 10.5v4M10 12.5h4" />
+            </svg>
+          </div>
+          <div>
+            <div class="brand__name">Pflege-Examen</div>
+            <div class="brand__sub">HTML-Version · 2027</div>
+          </div>
+        </div>
+
+        <nav class="nav" aria-label="Bereiche">
+          <div class="nav__label">Lernen</div>
+          <a class="nav__item" href="#/home" data-nav="/home"><span data-icon="home"></span><span>Heute</span></a>
+          <a class="nav__item" href="#/topics" data-nav="/topics"><span data-icon="book"></span><span>Themen</span></a>
+          <a class="nav__item" href="#/cards" data-nav="/cards"><span data-icon="cards"></span><span>Karten</span></a>
+          <a class="nav__item" href="#/cases" data-nav="/cases"><span data-icon="cases"></span><span>Fallbeispiele</span></a>
+          <a class="nav__item" href="#/quiz" data-nav="/quiz"><span data-icon="quiz"></span><span>Quiz</span></a>
+          <div class="nav__label">App</div>
+          <a class="nav__item" href="#/settings" data-nav="/settings"><span data-icon="settings"></span><span>Einstellungen</span></a>
+        </nav>
+
+        <div class="sidebar__foot">
+          <div id="content-status"></div>
+          <p class="tiny" style="margin: 0">
+            Netzwerk: <span id="reachability">–</span> · Lernfortschritt lokal
+          </p>
+          <p class="tiny" style="margin: 0">
+            Inhalte vor der praktischen Anwendung prüfen. Keine Prüfungszusage.
+          </p>
+        </div>
+      </aside>
+
+      <div class="workspace">
+        <header class="topbar">
+          <div class="brand" style="padding: 0; gap: 8px">
+            <div class="brand__mark" style="width: 30px; height: 30px; border-radius: 9px" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 20.5s-7.5-4.4-7.5-10A4.5 4.5 0 0 1 12 7.4a4.5 4.5 0 0 1 7.5 3.1c0 5.6-7.5 10-7.5 10z" />
+              </svg>
+            </div>
+            <span class="brand__name" style="font-size: 14px">Pflege-Examen</span>
+          </div>
+          <span class="topbar__title" style="margin-left: 8px">Lernen · Üben · Wiederholen</span>
+          <div class="topbar__spacer"></div>
+          <a class="btn btn--icon btn--ghost" href="#/settings" aria-label="Einstellungen" title="Einstellungen">
+            <span data-icon="settings"></span>
+          </a>
+          <button class="btn btn--icon btn--ghost" id="theme-toggle" type="button" aria-label="Farbschema wechseln"></button>
+        </header>
+
+        <main class="main" id="main" tabindex="-1"></main>
+      </div>
+
+      <nav class="tabbar" aria-label="Hauptnavigation (mobil)">
+        <a href="#/home" data-nav="/home"><span data-icon="home"></span><span>Heute</span></a>
+        <a href="#/topics" data-nav="/topics"><span data-icon="book"></span><span>Themen</span></a>
+        <a href="#/cards" data-nav="/cards"><span data-icon="cards"></span><span>Karten</span></a>
+        <a href="#/cases" data-nav="/cases"><span data-icon="cases"></span><span>Fälle</span></a>
+        <a href="#/quiz" data-nav="/quiz"><span data-icon="quiz"></span><span>Quiz</span></a>
+      </nav>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script src="config.js"></script>
+    <script src="assets/js/data-defaults.js"></script>
+    <script src="assets/js/data-bundled.js"></script>
+    <script src="assets/js/content.js"></script>
+    <script src="assets/js/notes.js"></script>
+    <script src="assets/js/progress.js"></script>
+    <script src="assets/js/icons.js"></script>
+    <script src="assets/js/ui.js"></script>
+    <script src="assets/js/components.js"></script>
+    <script src="assets/js/views.js"></script>
+    <script src="assets/js/views-more.js"></script>
+    <script src="assets/js/app.js"></script>
+  </body>
+</html>
