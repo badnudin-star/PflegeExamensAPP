@@ -2,6 +2,17 @@
 
 Android-Lernapp für die schriftliche Prüfung in der generalistischen Pflegeausbildung. Die 42 festen Themen folgen der bereitgestellten Vorbereitungsliste Frühjahr 2027 und sind nach Prüfungstagen gegliedert. Anatomie und Physiologie gehören zu den jeweiligen Krankheitsbildern, nicht zu einem eigenen Thema.
 
+## HTML-Version
+
+`web/` enthält dieselbe Lernapp für den Browser – ohne Build, mit den 42 Themen, Lernzetteln, Karten, Fallbeispielen und Quizfragen aus demselben Inhaltsstand. Sie aktualisiert sich über denselben HTTPS-Endpunkt und dieselben Regeln wie die Android-App (höhere Revision, vollständige Themen/Karten/Fälle, kumulative Rückzüge, keine Übernahme ungültiger Stände).
+
+Die Lernzettel-Ansicht ist überarbeitet: erkannte Seitenmarken aus der PDF-Extraktion mit Seitennavigation, getrennte Listen und Tabellen, Fundstellen-Chips, Inhaltsverzeichnis, Lesefortschritt, Suche mit Trefferzähler sowie eine zoombare Bildansicht für veröffentlichte Originalseiten (Pinch, Vollbild, Prüfsummenabgleich, PDF-Einbindung). Details, Datenpflege und Katalog-Erweiterungen: [`web/README.md`](web/README.md).
+
+```sh
+python3 tools/web/build_data.py     # Datendateien aus App-Quellen erzeugen
+cd web && python3 -m http.server 8080
+```
+
 ## Lernen
 
 - **Lernzettel:** Pro Thema stehen die verfügbaren Bereiche „Neu“ und „Einfach“ bereit. Eine Suche führt zur ersten Fundstelle; Pfeile im Lernzettel wechseln zu weiteren Treffern. In der aufbereiteten Ansicht werden Quellenabschnitte ausgeblendet. Über „Vollständigen Text anzeigen“ ist der gesamte extrahierte Text einschließlich Quellen zugänglich; Bilder und das PDF-Layout werden dadurch nicht wiederhergestellt.

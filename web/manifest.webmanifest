@@ -1,0 +1,14 @@
+{
+  "name": "Pflege-Examen · Lernzettel und Karten",
+  "short_name": "Pflege-Examen",
+  "description": "Lernzettel, Karteikarten, Fallbeispiele und Quiz für das Pflegeexamen 2027.",
+  "lang": "de",
+  "start_url": "./index.html#/home",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6fafa",
+  "theme_color": "#0e6b6e",
+  "icons": [
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

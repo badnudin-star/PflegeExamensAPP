@@ -47,3 +47,15 @@ Mit Node.js 22 und `python3` im Pfad: `npm ci --prefix cloudflare-content` und `
 Die fest gepinnte Miniflare-5-Betaversion wird für das in `wrangler.toml` eingetragene Kompatibilitätsdatum `2026-11-01` benötigt; sie kann selbst Fehler oder spätere API-Änderungen enthalten. Die Emulation ist keine echte Cloudflare-D1-Datenbank und ersetzt insbesondere keine Tests von Deployment, Migration, Restore, Produktionsparallelität und Cache-Verhalten im separaten Testkonto. Hier werden keine produktiven Daten oder Dienste verändert.
 
 Der Test umfasst auch einen synthetischen Backup-/Archiv-/Restore-Durchlauf der Python-Werkzeuge über eine lokale Loopback-Brücke. Der Restore-Kandidat wird ausschließlich im Test ausdrücklich in die emulierte Datenbank geschrieben; der eigentliche Restore-Befehl veröffentlicht nicht.
+
+## Browser-Zugriff (HTML-Version)
+
+`GET /content`, `GET /health` und die lesenden Archiv-Endpunkte liefern
+`Access-Control-Allow-Origin: *`; `OPTIONS` wird mit `204` beantwortet. Damit
+kann die HTML-Version in `web/` denselben Katalog laden wie die Android-App.
+Schreibende Endpunkte bleiben ausschließlich über das Bearer-Token erreichbar;
+die Freigabe betrifft nur öffentliche, lesende Antworten.
+
+Nach Änderungen am Worker einmalig `wrangler deploy` ausführen – ohne Deployment
+meldet die HTML-Version beim Aktualisieren „Prüfung war nicht möglich“ und bleibt
+auf dem Offline-Stand.

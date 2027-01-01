@@ -1,8 +1,16 @@
 // Public read-only catalogue; publishing is an authenticated server-side operation.
 // This service does not generate medical content or calculate leaderboard scores.
 const MAX_BYTES = 8 * 1024 * 1024;
+// Die HTML-Version laeuft auf einer anderen Origin als dieser Worker. Der
+// Katalog ist oeffentlich und lesend; deshalb sind Leseantworten fuer Browser
+// freigegeben. Schreibende Endpunkte bleiben durch das Bearer-Token geschuetzt.
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
+  'Access-Control-Max-Age': '86400'
+};
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
-  status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }
+  status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...CORS }
 });
 
 async function sameSecret(a, b) {
@@ -75,11 +83,16 @@ async function authorized(request, env) {
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
+    // Preflight fuer Browser-Clients (die HTML-Version sendet nur Accept,
+    // OPTIONS bleibt fuer kuenftige Header und HEAD-Aufrufe verfuegbar).
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: CORS });
+    }
     if (request.method === 'GET' && path === '/health') return json({ ok: true });
     if (request.method === 'GET' && path === '/content') {
       const row = await env.DB.prepare('SELECT payload FROM content_snapshot WHERE id = 1').first();
       if (!row) return json({ error: 'Noch keine Inhalte veröffentlicht.' }, 404);
-      return new Response(row.payload, { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300' } });
+      return new Response(row.payload, { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300', ...CORS } });
     }
     if (request.method === 'GET' && path === '/quiz-archive') {
       const params = new URL(request.url).searchParams;
@@ -105,7 +118,7 @@ export default {
       try {
         const row = await env.DB.prepare('SELECT payload FROM quiz_archive WHERE date = ?').bind(archiveDay).first();
         if (!row) return json({error:'Quiztag nicht gefunden.'}, 404);
-        return new Response(row.payload, {headers:{'Content-Type':'application/json; charset=utf-8', 'Cache-Control':'no-store'}});
+        return new Response(row.payload, {headers:{'Content-Type':'application/json; charset=utf-8', 'Cache-Control':'no-store', ...CORS}});
       } catch { return json({error:'Quizarchiv nicht verfügbar.'}, 503); }
     }
     const archiveAdminDay = path.match(/^\/admin\/quiz-archive\/(\d{4}-\d{2}-\d{2})$/)?.[1];

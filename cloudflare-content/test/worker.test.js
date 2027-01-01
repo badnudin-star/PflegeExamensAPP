@@ -14,6 +14,22 @@ test('validates structural and source requirements', () => {
   assert.equal(validateCatalog(data), true);
   assert.equal(validateCatalog({...data, quizzes:[{id:'q', topic:'T', published:'2026-01-01', question:'?', options:['a','b','c','d'], correctIndex:0, explanation:'X', sources:[]}]}), false);
 });
+test('public read endpoints are usable from the browser version', async () => {
+  const env = {DB:db(), PUBLISH_TOKEN:token};
+  await worker.fetch(request('PUT','/admin/content',data),env);
+  const content = await worker.fetch(request('GET','/content'),env);
+  assert.equal(content.status, 200);
+  assert.equal(content.headers.get('access-control-allow-origin'), '*');
+  assert.match(content.headers.get('content-type'), /application\/json/);
+  const preflight = await worker.fetch(request('OPTIONS','/content'),env);
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get('access-control-allow-origin'), '*');
+  assert.match(preflight.headers.get('access-control-allow-methods'), /GET/);
+  const health = await worker.fetch(request('GET','/health'),env);
+  assert.equal(health.status, 200);
+  assert.equal(health.headers.get('access-control-allow-origin'), '*');
+});
+
 test('only authorized, valid, newer snapshots replace the previous version', async () => {
   const env = {DB:db(), PUBLISH_TOKEN:token};
   assert.equal((await worker.fetch(request('PUT','/admin/content',data,'wrong'),env)).status, 401);
